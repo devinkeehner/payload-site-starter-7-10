@@ -28,6 +28,12 @@ type EmailPreview = {
   text: string
 }
 
+type AutomationPilot = {
+  busy: boolean
+  pending: { runId: string; subject: string } | null
+  recipientEmail: string
+}
+
 function LinkStateIcon({ state }: { state: EmailWorkflowLinkCheck['status'] }) {
   if (state === 'invalid') return <X aria-hidden="true" />
   if (state === 'warning') return <TriangleAlert aria-hidden="true" />
@@ -58,6 +64,9 @@ export function EmailReviewStageViewClient({
   const [testRecipientDraft, setTestRecipientDraft] = useState<string | null>(null)
   const [state, setState] = useState<'error' | 'idle' | 'refreshing' | 'sendingTest' | 'sent'>('idle')
   const [message, setMessage] = useState<string | null>(null)
+  const [automationPilot, setAutomationPilot] = useState<AutomationPilot | null>(null)
+  const [pilotError, setPilotError] = useState<string | null>(null)
+  const [pilotBusy, setPilotBusy] = useState(false)
   const loadVersion = useRef(0)
   const baseURL = useMemo(
     () => formatAdminURL({ adminRoute, path: `/collections/emails/${emailId}` }),
@@ -67,6 +76,9 @@ export function EmailReviewStageViewClient({
   const audienceURL = `${baseURL}/audience`
   const deliveryURL = `${baseURL}/delivery`
   const testRecipient = testRecipientDraft ?? workflow?.email.recipientEmail ?? ''
+  const sendTestURL = `/api/emails/${encodeURIComponent(emailId)}/send-test`
+  const isPilotRecipient = testRecipient.trim().toLowerCase() === automationPilot?.recipientEmail
+  const pendingAutomationTest = automationPilot?.pending
 
   const loadPreview = useCallback(async () => {
     const version = ++loadVersion.current
@@ -93,12 +105,34 @@ export function EmailReviewStageViewClient({
     void loadPreview()
   }, [loadPreview])
 
+  const loadAutomationPilot = useCallback((signal?: AbortSignal) => (
+    fetch(sendTestURL, { cache: 'no-store', credentials: 'include', signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await response.text())
+        const result = await response.json() as AutomationPilot | null
+        if (signal?.aborted) return
+        setAutomationPilot(result)
+        setPilotError(null)
+      })
+      .catch((error: unknown) => {
+        if (signal?.aborted) return
+        setPilotError(error instanceof Error ? error.message : 'Unable to load the automation pilot.')
+      })
+  ), [sendTestURL])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadAutomationPilot(controller.signal)
+    return () => controller.abort()
+  }, [loadAutomationPilot])
+
   async function refreshReview() {
     setState('refreshing')
     setMessage(null)
     await Promise.all([
       refreshWorkflow({ quiet: true }),
       loadPreview(),
+      loadAutomationPilot(),
     ])
     setState('idle')
   }
@@ -115,7 +149,7 @@ export function EmailReviewStageViewClient({
     setMessage(null)
 
     try {
-      const response = await fetch(`/api/emails/${encodeURIComponent(emailId)}/send-test`, {
+      const response = await fetch(sendTestURL, {
         body: JSON.stringify({ recipientEmail }),
         credentials: 'include',
         headers: {
@@ -136,6 +170,31 @@ export function EmailReviewStageViewClient({
     } catch (sendError) {
       setState('error')
       setMessage(sendError instanceof Error ? sendError.message : 'Unable to send test email')
+    }
+  }
+
+  async function submitAutomationPilot(body: { automationPilot: true } | { confirmAutomationRunId: string }) {
+    setPilotBusy(true)
+    setPilotError(null)
+    setMessage(null)
+
+    try {
+      const response = await fetch(sendTestURL, {
+        body: JSON.stringify(body),
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+      if (!response.ok) throw new Error(await response.text())
+      const result = await response.json() as { message: string }
+      setState('idle')
+      setMessage(result.message)
+    } catch (error) {
+      setState('error')
+      setMessage(error instanceof Error ? error.message : 'Unable to run the automation test.')
+    } finally {
+      await loadAutomationPilot()
+      setPilotBusy(false)
     }
   }
 
@@ -293,12 +352,40 @@ export function EmailReviewStageViewClient({
               </label>
               <Button
                 buttonStyle="primary"
-                disabled={editingLocked || invalidLinks.length > 0 || state === 'sendingTest'}
+                disabled={editingLocked || invalidLinks.length > 0 || state === 'sendingTest' || isPilotRecipient}
                 onClick={() => void sendTest()}
                 type="button"
               >
                 {state === 'sendingTest' ? 'Sending test…' : 'Send Test Email'}
               </Button>
+              {pilotError ? <p role="alert">{pilotError}</p> : null}
+              {automationPilot ? (
+                <>
+                  <p>Automation pilot inbox: {automationPilot.recipientEmail}</p>
+                  {pendingAutomationTest ? (
+                    <>
+                      <p>Look for “{pendingAutomationTest.subject}” before confirming receipt.</p>
+                      <Button
+                        buttonStyle="secondary"
+                        disabled={pilotBusy}
+                        onClick={() => void submitAutomationPilot({ confirmAutomationRunId: pendingAutomationTest.runId })}
+                        type="button"
+                      >
+                        Confirm Automation Test Received
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      buttonStyle="secondary"
+                      disabled={editingLocked || invalidLinks.length > 0 || state === 'sendingTest' || pilotBusy || automationPilot.busy}
+                      onClick={() => void submitAutomationPilot({ automationPilot: true })}
+                      type="button"
+                    >
+                      {automationPilot.busy ? 'Automation Test Pending' : 'Send Automation Test'}
+                    </Button>
+                  )}
+                </>
+              ) : null}
             </section>
           </aside>
         </div>
