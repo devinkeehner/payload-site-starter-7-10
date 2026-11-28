@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { createLexicalValueFromText } from '../../src/lib/live-editor/lexical'
 import { getPageBuilderSchema } from '../../src/lib/puck/schema'
 
 type Node = { blockType: string; id?: string; text?: string; children?: Node[]; [key: string]: unknown }
@@ -176,6 +177,37 @@ test('Design Mode creates editable fields and reconnects media after saving', as
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.frameLocator('iframe[data-unsteady-viewport]').getByText('A closer look at the Capitol')).toBeVisible({ timeout: 30_000 })
   expect(errors).toEqual([])
+})
+
+test('a centered design fills the page canvas up to its authored maximum width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { layouts, photo } = await mockPageEditor(page)
+  layouts.set('budget-detail', [{
+    id: 'budget-hero', blockType: 'composableSection', title: 'Budget hero',
+    design: { tag: 'header', style: {
+      display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '2rem',
+      maxWidth: '60rem', margin: '0 auto', padding: '2.5rem 1.25rem',
+    }, children: [
+      { field: 'logo', style: { width: '100%', maxWidth: '34rem' } },
+      { field: 'intro', style: { padding: '1rem' } },
+    ] },
+    children: [
+      { id: 'budget-logo', blockType: 'sectionImage', blockName: 'logo', image: photo.id },
+      { id: 'budget-intro', blockType: 'sectionText', blockName: 'intro',
+        body: createLexicalValueFromText('Compare budget plans and review options for tax relief.') },
+    ],
+  }])
+  await page.goto('/live-editor/pages/budget-detail', { waitUntil: 'domcontentloaded' })
+  const desktop = page.frameLocator('iframe[title="Desktop page canvas"]').getByTestId('block-budget-hero').locator('header')
+  await expect(desktop).toHaveCSS('width', '960px', { timeout: 30_000 })
+  await expect(desktop).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px \d+(?:\.\d+)?px$/)
+
+  await page.getByRole('button', { name: 'Mobile preview' }).click()
+  const mobile = page.frameLocator('iframe[title="Mobile page canvas"]').getByTestId('block-budget-hero').locator('header')
+  await expect(mobile).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px$/)
+  await expect.poll(() => mobile.evaluate(element =>
+    element.getBoundingClientRect().width === element.parentElement!.getBoundingClientRect().width,
+  )).toBe(true)
 })
 
 test('designed card and field reorders share undo and persist without changing field bindings', async ({ page }, testInfo) => {

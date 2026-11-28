@@ -53,3 +53,5 @@
 .videoEmbed { display: block; width: 100%; min-height: 200px; aspect-ratio: 16 / 9; border: 0; }
 
 .section[data-designed-section] { padding: 0; }
+/* Keep centered designs from shrinking to their editable fields' intrinsic width. */
+.section[data-designed-section] > .designNode { width: 100%; }
