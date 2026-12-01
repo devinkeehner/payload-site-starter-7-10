@@ -14,6 +14,31 @@ function response(output: unknown[], delta?: string) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('uses hosted web search and persists only the provider’s cited public links', async () => {
+  const source = 'https://example.org/reference'
+  const answer = 'The library reopens Monday.'
+  const provider = vi.fn().mockResolvedValue(response([
+    { type: 'web_search_call', id: 'ws_1', status: 'completed', action: { type: 'search', query: 'library schedule' } },
+    { type: 'message', id: 'msg_2', role: 'assistant', status: 'completed', content: [{
+      type: 'output_text', text: answer, annotations: [
+        { type: 'url_citation', url: source, title: 'Library schedule', start_index: 0, end_index: answer.length },
+      ],
+    }] },
+  ], answer))
+  vi.stubGlobal('fetch', provider)
+  const thread = { id: 'chat-a', messages: [], busy: false }
+  const finish = vi.fn().mockResolvedValue(thread)
+  const stream = streamDashboardChat({
+    req: { user: { id: 'account-a' } } as unknown as PayloadRequest,
+    tenantId: null, request: new Request('https://cms.example.test/admin/assistant'),
+    runId: 'test-turn', apiKey: 'test-only', turn: { history: [], references: [], finish },
+    input: { chatId: thread.id, message: { content: 'Check the public library schedule.', attachments: [] } },
+  })
+  await new Response(stream).text()
+  expect(JSON.parse(provider.mock.calls[0]![1].body).tools).toContainEqual(expect.objectContaining({ type: 'web_search' }))
+  expect(finish).toHaveBeenCalledWith(`${answer} [1](${source})`, { webSources: [source] })
+})
+
 it('runs a scoped dashboard tool through the Agents SDK and saves its final response', async () => {
   const final = 'Your assigned site is Site A.'
   const provider = vi.fn().mockResolvedValueOnce(response([{

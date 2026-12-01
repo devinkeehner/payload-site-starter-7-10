@@ -1,0 +1,66 @@
+import { chromium } from 'playwright-core'
+import { fetchPublic, publicURL } from './network.mjs'
+
+export async function screenshot(value, viewport, signal, load = fetchPublic) {
+  let bytes = 0
+  async function loadPage(target) {
+    for (let redirects = 0; ; redirects++) {
+      const result = await load(target, signal)
+      bytes += result.body.length
+      if (bytes > 18 * 1024 * 1024) throw new Error('Page assets exceed the byte limit')
+      if (result.status < 300 || result.status >= 400 || !result.headers.location) return { target, result }
+      if (redirects >= 5) throw new Error('Too many redirects')
+      target = publicURL(new URL(result.headers.location, target).href)
+    }
+  }
+  const main = await loadPage(publicURL(value))
+  if (main.result.status < 200 || main.result.status >= 300 ||
+      !/^text\/html\b/i.test(main.result.headers['content-type'] ?? '')) throw new Error('Unable to open an HTML page')
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    timeout: 5_000,
+    env: { PATH: '/usr/bin:/bin', HOME: '/tmp', LANG: 'C.UTF-8' },
+    args: ['--disable-background-networking', '--proxy-server=http://127.0.0.1:1',
+      '--proxy-bypass-list=<-loopback>', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+  })
+  const close = () => { void browser.close().catch(() => {}) }
+  signal.addEventListener('abort', close, { once: true })
+  try {
+    signal.throwIfAborted()
+    const context = await browser.newContext({
+      viewport: viewport === 'mobile' ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      isMobile: viewport === 'mobile', hasTouch: viewport === 'mobile',
+      serviceWorkers: 'block', acceptDownloads: false,
+    })
+    let requests = 0
+    let mainResponseAvailable = true
+    await context.routeWebSocket('**/*', socket => socket.close())
+    await context.route('**/*', async route => {
+      try {
+        if (route.request().method() !== 'GET' || ++requests > 96 || bytes > 18 * 1024 * 1024) {
+          await route.abort()
+          return
+        }
+        const target = publicURL(route.request().url())
+        if (mainResponseAvailable && route.request().isNavigationRequest() && target.href === main.target.href) {
+          mainResponseAvailable = false
+          await route.fulfill(main.result)
+          return
+        }
+        const { result } = await loadPage(target)
+        await route.fulfill(result)
+      } catch {
+        await route.abort().catch(() => {})
+      }
+    })
+    const page = await context.newPage()
+    const response = await page.goto(main.target.href, { waitUntil: 'domcontentloaded', timeout: 11_000 })
+    if (!response?.ok()) throw new Error('Unable to open the public page')
+    await Promise.race([page.waitForLoadState('load'), new Promise(resolve => setTimeout(resolve, 1200))])
+    const image = await page.screenshot({ type: 'jpeg', quality: 72, animations: 'disabled', timeout: 4_000 })
+    return image.length <= 370_000 ? image : page.screenshot({ type: 'jpeg', quality: 50, animations: 'disabled', timeout: 3_000 })
+  } finally {
+    signal.removeEventListener('abort', close)
+    await browser.close().catch(() => {})
+  }
+}

@@ -73,10 +73,18 @@ export function designChatStore(req: PayloadRequest, scope: string) {
       if (!before) throw new NativeDraftError('This chat is busy or changed in another tab. Reload the conversation and try again.', 409)
       return {
         history: before.messages, references: before.references ?? [],
-        finish: async (content: string) => {
+        finish: async (content: string, extras?: { webSources?: string[]; references?: DesignReferenceImage[] }) => {
+          const references = extras?.references
+          const message = { id: randomUUID(), role: 'assistant' as const, content,
+            ...(extras?.webSources?.length && { webSources: extras.webSources }),
+            ...(references?.length && { attachments: references.map(({ kind, name }) => ({ kind, name })) }),
+          }
           const current = await threads.findOneAndUpdate({ _id: scope, id: input.chatId, 'active.id': runId }, {
             $unset: { active: '' },
-            ...(content ? { $push: { messages: { $each: [{ id: randomUUID(), role: 'assistant' as const, content }], $slice: -retainedMessages } } } : {}),
+            ...(content || references?.length ? { $push: {
+              messages: { $each: [message], $slice: -retainedMessages },
+              ...(references?.length && { references: { $each: references, $slice: -MAX_SAVED_REFERENCE_IMAGES } }),
+            } } : {}),
           }, { returnDocument: 'after' })
           if (!current) throw new Error('The design chat changed before the turn finished.')
           return view(current)

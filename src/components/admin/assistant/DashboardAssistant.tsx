@@ -178,7 +178,8 @@ function Conversation({ siteId, openedPostId, publicSiteBase }: { siteId: string
         }}>{example}</button>)}</div></div>}
       {thread?.messages.map(message => <article key={message.id} data-role={message.role}>
         <strong>{message.role === 'user' ? 'You' : 'Website assistant'}</strong>
-        <ChatMessageContent content={message.content} plain={message.role === 'user'} adminRoute={config.routes.admin} publicSiteBase={publicSiteBase} />
+        <ChatMessageContent content={message.content} plain={message.role === 'user'} adminRoute={config.routes.admin} publicSiteBase={publicSiteBase}
+          webSources={message.webSources} />
         {message.attachments?.map((file, index) => <small key={index}><ImagePlus size={14} />{file.name}</small>)}
       </article>)}
       {reply && <article data-role="assistant"><strong>Website assistant</strong><ChatMessageContent content={reply} adminRoute={config.routes.admin} publicSiteBase={publicSiteBase} /></article>}

@@ -22,6 +22,7 @@ export type StoredDesignChatMessage = {
   role: 'user' | 'assistant'
   content: string
   attachments?: StoredChatAttachment[]
+  webSources?: string[]
 }
 
 export type DesignChatThread = { id: string; messages: StoredDesignChatMessage[]; busy: boolean }

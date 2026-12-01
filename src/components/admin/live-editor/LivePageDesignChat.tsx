@@ -26,7 +26,7 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
       {!chat.messages.length && !chat.loading && !chat.error && <p className={styles.intro}>Describe a section, ask for a form, or have me pick a photo from your site gallery.</p>}
       {chat.messages.map(message => <article key={message.id} data-role={message.role}>
         <strong>{message.role === 'user' ? 'You' : 'Design assistant'}</strong>
-        {message.content && <ChatMessageContent content={message.content} plain={message.role === 'user'} />}
+        {message.content && <ChatMessageContent content={message.content} plain={message.role === 'user'} webSources={message.webSources} />}
         {message.attachments?.length ? <small>{[...new Set(message.attachments.map(file => file.name))].join(' · ')}</small> : null}
       </article>)}
       {chat.reply && <article data-role="assistant"><strong>Design assistant</strong><ChatMessageContent content={chat.reply} /></article>}
