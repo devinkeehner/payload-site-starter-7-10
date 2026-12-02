@@ -3,9 +3,9 @@ import { fetchPublic, publicURL } from './network.mjs'
 
 export async function screenshot(value, viewport, signal, load = fetchPublic) {
   let bytes = 0
-  async function loadPage(target) {
+  async function loadPage(target, requestSignal = signal) {
     for (let redirects = 0; ; redirects++) {
-      const result = await load(target, signal)
+      const result = await load(target, requestSignal)
       bytes += result.body.length
       if (bytes > 18 * 1024 * 1024) throw new Error('Page assets exceed the byte limit')
       if (result.status < 300 || result.status >= 400 || !result.headers.location) return { target, result }
@@ -25,6 +25,7 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
   })
   const close = () => { void browser.close().catch(() => {}) }
   signal.addEventListener('abort', close, { once: true })
+  let stage = 'browser setup'
   try {
     signal.throwIfAborted()
     const context = await browser.newContext({
@@ -49,18 +50,28 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
           await route.fulfill(main.result)
           return
         }
-        const { result } = await loadPage(target)
+        const assetSignal = AbortSignal.any([signal, AbortSignal.timeout(5_000)])
+        const { result } = await loadPage(target, assetSignal)
         await route.fulfill(result)
       } catch {
         await route.abort().catch(() => {})
       }
     })
     const page = await context.newPage()
-    const response = await page.goto(main.target.href, { waitUntil: 'domcontentloaded', timeout: 23_000 })
+    stage = 'navigation'
+    const response = await page.goto(main.target.href, { waitUntil: 'commit', timeout: 15_000 })
     if (!response?.ok()) throw new Error('Unable to open the public page')
-    await Promise.race([page.waitForLoadState('load'), new Promise(resolve => setTimeout(resolve, 1200))])
+    await page.waitForLoadState('load', { timeout: 8_000 }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error
+    })
+    await page.locator('body').waitFor({ state: 'visible', timeout: 4_000 })
+    stage = 'screenshot'
     const image = await page.screenshot({ type: 'jpeg', quality: 72, animations: 'disabled', timeout: 8_000 })
-    return image.length <= 370_000 ? image : page.screenshot({ type: 'jpeg', quality: 50, animations: 'disabled', timeout: 5_000 })
+    if (image.length <= 370_000) return image
+    return await page.screenshot({ type: 'jpeg', quality: 50, animations: 'disabled', timeout: 5_000 })
+  } catch (error) {
+    error.captureStage = stage
+    throw error
   } finally {
     signal.removeEventListener('abort', close)
     await browser.close().catch(() => {})

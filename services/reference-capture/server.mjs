@@ -46,7 +46,7 @@ createServer(async (request, response) => {
     response.writeHead(200, { ...privateHeaders, 'Content-Type': 'image/jpeg' }).end(image)
   } catch (error) {
     // Browser errors can contain the requested URL. Log only the failure type.
-    console.warn('Reference capture failed:', timeout.aborted ? 'deadline exceeded' : error?.name)
+    console.warn('Reference capture failed:', timeout.aborted ? 'deadline exceeded' : error?.name, error?.captureStage || '')
     if (!response.destroyed) response.writeHead(422, privateHeaders).end('Unable to capture this reference')
   } finally {
     active = false
