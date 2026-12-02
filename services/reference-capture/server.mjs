@@ -27,6 +27,7 @@ createServer(async (request, response) => {
     return
   }
   active = true
+  const timeout = AbortSignal.timeout(40_000)
   const abort = new AbortController()
   response.on('close', () => abort.abort())
   try {
@@ -39,11 +40,13 @@ createServer(async (request, response) => {
     }
     const { url, viewport } = JSON.parse(Buffer.concat(chunks).toString())
     if (typeof url !== 'string' || !['desktop', 'mobile'].includes(viewport)) throw new Error('Invalid capture request')
-    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(19_000)])
+    const signal = AbortSignal.any([abort.signal, timeout])
     const image = await screenshot(url, viewport, signal)
     if (image.length > 370_000) throw new Error('Image too large')
     response.writeHead(200, { ...privateHeaders, 'Content-Type': 'image/jpeg' }).end(image)
-  } catch {
+  } catch (error) {
+    // Browser errors can contain the requested URL. Log only the failure type.
+    console.warn('Reference capture failed:', timeout.aborted ? 'deadline exceeded' : error?.name)
     if (!response.destroyed) response.writeHead(422, privateHeaders).end('Unable to capture this reference')
   } finally {
     active = false

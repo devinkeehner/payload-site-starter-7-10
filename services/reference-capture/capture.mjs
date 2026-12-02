@@ -18,7 +18,7 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
       !/^text\/html\b/i.test(main.result.headers['content-type'] ?? '')) throw new Error('Unable to open an HTML page')
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-    timeout: 5_000,
+    timeout: 12_000,
     env: { PATH: '/usr/bin:/bin', HOME: '/tmp', LANG: 'C.UTF-8' },
     args: ['--disable-background-networking', '--proxy-server=http://127.0.0.1:1',
       '--proxy-bypass-list=<-loopback>', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
@@ -37,12 +37,14 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       try {
-        if (route.request().method() !== 'GET' || ++requests > 96 || bytes > 18 * 1024 * 1024) {
+        const request = route.request()
+        if (request.method() !== 'GET' || request.resourceType() === 'media' ||
+            ++requests > 96 || bytes > 18 * 1024 * 1024) {
           await route.abort()
           return
         }
-        const target = publicURL(route.request().url())
-        if (mainResponseAvailable && route.request().isNavigationRequest() && target.href === main.target.href) {
+        const target = publicURL(request.url())
+        if (mainResponseAvailable && request.isNavigationRequest() && target.href === main.target.href) {
           mainResponseAvailable = false
           await route.fulfill(main.result)
           return
@@ -54,11 +56,11 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
       }
     })
     const page = await context.newPage()
-    const response = await page.goto(main.target.href, { waitUntil: 'domcontentloaded', timeout: 11_000 })
+    const response = await page.goto(main.target.href, { waitUntil: 'domcontentloaded', timeout: 23_000 })
     if (!response?.ok()) throw new Error('Unable to open the public page')
     await Promise.race([page.waitForLoadState('load'), new Promise(resolve => setTimeout(resolve, 1200))])
-    const image = await page.screenshot({ type: 'jpeg', quality: 72, animations: 'disabled', timeout: 4_000 })
-    return image.length <= 370_000 ? image : page.screenshot({ type: 'jpeg', quality: 50, animations: 'disabled', timeout: 3_000 })
+    const image = await page.screenshot({ type: 'jpeg', quality: 72, animations: 'disabled', timeout: 8_000 })
+    return image.length <= 370_000 ? image : page.screenshot({ type: 'jpeg', quality: 50, animations: 'disabled', timeout: 5_000 })
   } finally {
     signal.removeEventListener('abort', close)
     await browser.close().catch(() => {})
