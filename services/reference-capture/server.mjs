@@ -27,7 +27,7 @@ createServer(async (request, response) => {
     return
   }
   active = true
-  const timeout = AbortSignal.timeout(40_000)
+  const timeout = AbortSignal.timeout(52_000)
   const abort = new AbortController()
   response.on('close', () => abort.abort())
   try {

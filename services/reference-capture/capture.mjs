@@ -26,6 +26,7 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
   const close = () => { void browser.close().catch(() => {}) }
   signal.addEventListener('abort', close, { once: true })
   let stage = 'browser setup'
+  let mainResponseAvailable = true
   try {
     signal.throwIfAborted()
     const context = await browser.newContext({
@@ -33,8 +34,8 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
       isMobile: viewport === 'mobile', hasTouch: viewport === 'mobile',
       serviceWorkers: 'block', acceptDownloads: false,
     })
+    const page = await context.newPage()
     let requests = 0
-    let mainResponseAvailable = true
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       try {
@@ -57,20 +58,23 @@ export async function screenshot(value, viewport, signal, load = fetchPublic) {
         await route.abort().catch(() => {})
       }
     })
-    const page = await context.newPage()
     stage = 'navigation'
-    const response = await page.goto(main.target.href, { waitUntil: 'commit', timeout: 15_000 })
+    const response = await page.goto(main.target.href, { waitUntil: 'commit', timeout: 28_000 })
     if (!response?.ok()) throw new Error('Unable to open the public page')
+    stage = 'page body'
     await page.waitForLoadState('load', { timeout: 8_000 }).catch(error => {
       if (error.name !== 'TimeoutError') throw error
     })
     await page.locator('body').waitFor({ state: 'visible', timeout: 4_000 })
+    // Give client-rendered content a moment to settle after the page loads.
+    await page.waitForTimeout(1_000)
     stage = 'screenshot'
     const image = await page.screenshot({ type: 'jpeg', quality: 72, animations: 'disabled', timeout: 8_000 })
     if (image.length <= 370_000) return image
     return await page.screenshot({ type: 'jpeg', quality: 50, animations: 'disabled', timeout: 5_000 })
   } catch (error) {
-    error.captureStage = stage
+    error.captureStage = stage === 'navigation' && mainResponseAvailable
+      ? 'navigation before browser requested HTML' : stage
     throw error
   } finally {
     signal.removeEventListener('abort', close)

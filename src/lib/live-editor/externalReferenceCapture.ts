@@ -16,7 +16,7 @@ export async function captureExternalReference(config: NonNullable<ReturnType<ty
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.token}` },
     body: JSON.stringify({ url: url.href, viewport }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]), redirect: 'error', cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(58_000)]), redirect: 'error', cache: 'no-store',
   })
   if (!response.ok || response.headers.get('content-type') !== 'image/jpeg' || !response.body) {
     await response.body?.cancel()
