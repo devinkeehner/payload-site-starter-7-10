@@ -6,7 +6,7 @@ import type { PuckBlockSchema } from '@/lib/puck/types'
 import { applyTextAction, captureTextAddress, type FieldAddress, type TextAction } from '@/lib/live-editor/textFields'
 import { applyUnsteadyTextAction } from '@/lib/live-editor/text'
 import { getPlainTextFromLexical } from '@/lib/live-editor/lexical'
-import { buildPageSection, collectSectionSchemas, PAGE_SECTION, PAGE_SECTION_STARTERS, reorderDesignNode } from '@/lib/live-editor/pageSections'
+import { buildPageSection, collectSectionSchemas, editDesignStyles, PAGE_SECTION, PAGE_SECTION_STARTERS, reorderDesignNode } from '@/lib/live-editor/pageSections'
 import type { DesignNode } from '@/components/blocks/composable-section/DesignedSection'
 import { usePageSectionLibrary } from './usePageSectionLibrary'
 import { cloneUnsteadyRow, createUnsteadyBlock } from '@/lib/live-editor/catalog'
@@ -16,6 +16,7 @@ import { getFormSettingsSchema, liveEditorVariants, type LiveEditorKind } from '
 import { LiveEmailBlockRenderer } from './LiveEmailBlockRenderer'
 import { LiveEmailInlineText } from './LiveEmailInlineText'
 import { LiveEmailFields } from './LiveEmailFields'
+import { LiveSectionControls } from './LiveSectionControls'
 import { designSlotId, findUnsteadyCanvasElement, useUnsteadyDrag, type DesignPosition, type DragItem, type DropTarget } from './useUnsteadyDrag'
 import { useUnsteadyHistory } from './useUnsteadyHistory'
 import { useUnsteadyAgentTools, type UnsteadyAgentBinding } from './useUnsteadyAgentTools'
@@ -110,7 +111,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
     ...currentSchema,
     fields: currentSchema.fields.filter(field => field.type !== 'blocks' && (field.name !== 'width' || currentSlot?.path === 'layout')),
   } : currentSchema?.slug === PAGE_SECTION ? {
-    ...currentSchema, fields: currentSchema.fields.filter(field => field.name !== 'design'),
+    ...currentSchema, fields: currentSchema.fields.filter(field => !['design', 'inspector'].includes(field.name)),
   } : currentSchema
   const dirty = serialized !== saved
   const gridSchema = schemas.find(schema => schema.slug === 'emailGrid')
@@ -578,6 +579,20 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
                 ? <p>Uses the rich text from the post’s Editor tab.</p>
                 : <p>{kind === 'form' || currentSchema.slug.startsWith('post') ? 'Edit the block fields here.' : 'Edit text on the canvas or adjust details here.'}</p>}
             </div></div>
+            {currentSchema.slug === PAGE_SECTION && <LiveSectionControls section={currentBlock} schemas={schemas} lexicalBlockSchemas={lexicalBlockSchemas}
+              onFieldChange={(blockId, name, value) => attempt(() => {
+                history.commit(updateBlock(getCurrent().document, blockId, { [name]: value }, { schemas }).document)
+              })}
+              onArrayAction={(blockId, action) => attempt(() => {
+                setActiveText(null); measure()
+                history.commit(editOwnedArray(getCurrent().document, blockId, action.path, action, { schemas }).document)
+              })}
+              onStyleChange={(target, value) => attempt(() => {
+                measure()
+                history.commit(editDesignStyles(getCurrent().document, selected!, [{
+                  target: target.layout, style: { [target.property]: value }, ...(target.viewport ? { viewport: target.viewport } : {}),
+                }], schemas).document)
+              })} />}
             {currentSchema.slug === PAGE_SECTION && <form className={styles.destination} onSubmit={event => {
               event.preventDefault()
               if (savingSection || !sectionName.trim()) return

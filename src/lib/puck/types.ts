@@ -54,6 +54,7 @@ export type PuckFieldSchema = {
   minRows?: number
   maxRows?: number
   maxLength?: number
+  min?: number
   options?: Array<{ label: string; value: unknown }>
   fields?: PuckFieldSchema[]
   blocks?: PuckBlockSchema[]

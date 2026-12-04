@@ -1,6 +1,6 @@
 import type { PuckBlockSchema } from '@/lib/puck/types'
-import { buildUnsteadyDefaults } from './catalog'
-import { getBlock, updateBlock, type BlockRecord, type Id, type PageDocument } from './document'
+import { buildUnsteadyDefaults, flattenUnsteadyFields, isUnsteadyInternalField } from './catalog'
+import { findBlockSchema, getBlock, updateBlock, type BlockRecord, type Id, type PageDocument } from './document'
 import { createLexicalValueFromText } from './lexical'
 import { parseDesignLayout, parseDesignStyle, parseResponsiveDesignStyle, type DesignNode } from '@/components/blocks/composable-section/DesignedSection'
 import { sectionYouTubeEmbed } from '@/components/blocks/composable-section/media'
@@ -72,6 +72,118 @@ function resolveStyleTarget(design: DesignNode, target: unknown): DesignNode {
   throw new Error('The design target no longer exists. Read the section and choose a current target.')
 }
 
+type SectionControl = {
+  label: string
+  target: { block?: string; field: string; rowFields?: string[] } |
+    { layout: { field: string } | { anchor: string }; property: string; viewport?: 'mobile' | 'tablet' }
+}
+
+export function parseSectionControls(value: unknown): SectionControl[] {
+  if (!Array.isArray(value) || value.length > 16) throw new Error('Use up to 16 section controls.')
+  const name = (input: unknown): input is string =>
+    typeof input === 'string' && Boolean(input.trim()) && input.trim() === input && input.length <= 80
+  const labels = new Set<string>()
+  return value.map(control => {
+    if (!record(control) || Object.keys(control).length !== 2 || !name(control.label) || !record(control.target)) {
+      throw new Error('Give each section control a label and a target.')
+    }
+    if (labels.has(control.label)) throw new Error('Give each section control a unique label.')
+    labels.add(control.label)
+    const target = control.target
+    if (Object.hasOwn(target, 'layout')) {
+      const { layout, property, viewport } = target
+      if (Object.keys(target).some(key => !['layout', 'property', 'viewport'].includes(key)) ||
+          !record(layout) || Object.keys(layout).length !== 1 || !(name(layout.field) || name(layout.anchor)) ||
+          !name(property) || (viewport !== undefined && viewport !== 'mobile' && viewport !== 'tablet')) {
+        throw new Error('Layout controls need a named field or anchor and a supported style property.')
+      }
+      const validate = viewport ? parseResponsiveDesignStyle : parseDesignStyle
+      validate({ [property]: 'inherit' })
+      return { label: control.label, target: {
+        layout: name(layout.field) ? { field: layout.field } : { anchor: layout.anchor as string },
+        property, ...(viewport ? { viewport } : {}),
+      } }
+    }
+    if (Object.keys(target).some(key => !['block', 'field', 'rowFields'].includes(key)) || !name(target.field) ||
+        isUnsteadyInternalField(target.field) || ['design', 'inspector'].includes(target.field) ||
+        (target.block !== undefined && !name(target.block))) throw new Error('Choose an editable field on the section or a named block within it.')
+    const { rowFields } = target
+    if (rowFields !== undefined && (!Array.isArray(rowFields) || rowFields.length < 1 || rowFields.length > 16 ||
+        !rowFields.every(field => name(field) && !isUnsteadyInternalField(field)) || new Set(rowFields).size !== rowFields.length)) {
+      throw new Error('Choose between 1 and 16 distinct fields to show in each row.')
+    }
+    return { label: control.label, target: {
+      field: target.field, ...(target.block ? { block: target.block } : {}), ...(rowFields ? { rowFields } : {}),
+    } }
+  })
+}
+
+export function resolveSectionControl(section: BlockRecord, control: SectionControl, schemas: readonly PuckBlockSchema[]) {
+  const { target, label } = control
+  if ('layout' in target) {
+    if (section.design == null) throw new Error('Layout controls need a designed section.')
+    const node = resolveStyleTarget(parseDesignLayout(section.design), target.layout)
+    const styles = target.viewport ? node.responsive?.[target.viewport] : node.style
+    return { kind: 'style' as const, label, target, value: styles?.[target.property as keyof typeof styles] as string | undefined }
+  }
+  const name = target.block
+  const matches: BlockRecord[] = []
+  function visit(block: BlockRecord) {
+    if (block.blockName === name) matches.push(block)
+    if (Array.isArray(block.children)) block.children.filter(record).forEach(visit)
+  }
+  if (name) visit(section)
+  const block = name ? matches.length === 1 ? matches[0] : undefined : section
+  const schema = block && findBlockSchema(block.blockType, schemas)
+  const field = schema && flattenUnsteadyFields(schema.fields).find(field => field.name === target.field && field.type !== 'ui')
+  if (!block || !schema || !field) throw new Error(`The target for “${label}” is missing or ambiguous.`)
+  if (!target.rowFields) return { kind: 'field' as const, label, block, schema, field, projectedRows: false }
+  if (field.type !== 'array') throw new Error(`“${label}” needs a repeating field to choose row fields.`)
+  const available = flattenUnsteadyFields(field.fields ?? [])
+  const fields = target.rowFields.map(name => {
+    const match = available.find(candidate => candidate.name === name && candidate.type !== 'ui')
+    if (!match) throw new Error(`“${label}” does not have an editable row field named “${name}”.`)
+    return match
+  })
+  return { kind: 'field' as const, label, block, schema, field: { ...field, fields }, projectedRows: true }
+}
+
+export function sectionControls(section: BlockRecord, value: unknown, schemas: readonly PuckBlockSchema[]) {
+  const controls = parseSectionControls(value)
+  controls.forEach(control => resolveSectionControl(section, control, schemas))
+  return controls
+}
+
+/** An existing unnamed block can be bound once by ID. Persist its name so section copies keep the control. */
+export function bindSectionControls(section: BlockRecord, value: unknown, schemas: readonly PuckBlockSchema[]) {
+  const next = structuredClone(section)
+  const blocks: BlockRecord[] = []
+  function collect(block: BlockRecord) {
+    blocks.push(block)
+    if (Array.isArray(block.children)) block.children.filter(record).forEach(collect)
+  }
+  collect(next)
+  const controls = Array.isArray(value) && value.length <= 16 ? value.map(control => {
+    if (!record(control) || !record(control.target) || !Object.hasOwn(control.target, 'blockId')) return control
+    const { blockId, ...target } = control.target
+    if (!(typeof blockId === 'string' || typeof blockId === 'number') || Object.keys(target).some(key => key !== 'field' && key !== 'rowFields')) {
+      throw new Error('Use a block ID and field to bind an existing block.')
+    }
+    const index = blocks.findIndex(block => block.id != null && String(block.id) === String(blockId))
+    if (index < 0) throw new Error('Choose a block within this section.')
+    if (index === 0) return { ...control, target }
+    const block = blocks[index]!
+    if (typeof block.blockName !== 'string' || !block.blockName.trim()) {
+      const names = new Set(blocks.map(item => item.blockName))
+      let name = `control-block-${index}`
+      while (names.has(name)) name += '-x'
+      block.blockName = name
+    }
+    return { ...control, target: { ...target, block: block.blockName } }
+  }) : value
+  return { ...(Array.isArray(next.children) ? { children: next.children } : {}), inspector: sectionControls(next, controls, schemas) }
+}
+
 export function editDesignStyles(page: PageDocument, sectionId: Id, edits: unknown, schemas: readonly PuckBlockSchema[]) {
   if (page.collection !== 'pages') throw new Error('Open a page layout to edit design styles.')
   const section = getBlock(page, sectionId, { schemas })
@@ -113,11 +225,43 @@ export function buildPageSection(input: unknown, schemas: readonly PuckBlockSche
     const result: BlockRecord = { ...buildUnsteadyDefaults(schema.fields), blockType: schema.slug }
     for (const [name, input] of Object.entries(value)) {
       if (name === 'blockType') continue
+      if (name === 'blockName') {
+        if (typeof input !== 'string' || !input.trim() || input.trim() !== input || input.length > 80) {
+          throw new Error('Use a block name of up to 80 characters.')
+        }
+        result.blockName = input
+        continue
+      }
       const field = schema.fields.find(candidate => candidate.name === name)
-      if (!field || name === 'design') throw new Error(`Unknown field ${name} on ${schema.label}.`)
+      if (!field || ['design', 'inspector'].includes(name)) throw new Error(`Unknown field ${name} on ${schema.label}.`)
       if (field.type === 'blocks') {
         if (!Array.isArray(input) || input.length > (field.maxRows ?? 16)) throw new Error(`Too many items in ${schema.label}.`)
         result[name] = input.map(child => parse(child, field.blocks ?? []))
+        continue
+      }
+      if (field.type === 'array') {
+        if (!Array.isArray(input) || input.length > (field.maxRows ?? 16)) throw new Error(`Too many items in ${field.label}.`)
+        result[name] = input.map(row => {
+          if (!record(row)) throw new Error(`Each ${field.label} row must be an object.`)
+          const rowFields = field.fields ?? []
+          const next = buildUnsteadyDefaults(rowFields)
+          for (const [key, value] of Object.entries(row)) {
+            const member = rowFields.find(candidate => candidate.name === key)
+            if (!member) throw new Error(`Unknown field ${key} in ${field.label}.`)
+            const valid = (member.type === 'number' && typeof value === 'number' && Number.isFinite(value) &&
+                (member.min === undefined || value >= member.min)) ||
+              (member.type === 'checkbox' && typeof value === 'boolean') ||
+              (member.type === 'select' && member.options?.some(option => option.value === value)) ||
+              (member.type === 'text' && typeof value === 'string' && value.length <= (member.maxLength ?? 240) &&
+                (!member.required || Boolean(value.trim())))
+            if (!valid) throw new Error(`Invalid ${member.label} in ${field.label}.`)
+            next[key] = value
+          }
+          if (rowFields.some(member => member.required && (next[member.name] == null || next[member.name] === ''))) {
+            throw new Error(`Complete the required fields in ${field.label}.`)
+          }
+          return next
+        })
         continue
       }
       if (field.type === 'upload' || field.type === 'relationship') {
@@ -135,19 +279,21 @@ export function buildPageSection(input: unknown, schemas: readonly PuckBlockSche
     }
     return result
   }
-  const section = parse(input, schemas.filter(schema => schema.slug === PAGE_SECTION))
+  const { controls, ...recipe } = record(input) ? input : {}
+  const section = parse(recipe, schemas.filter(schema => schema.slug === PAGE_SECTION))
   if (!Array.isArray(section.children) || !section.children.length) throw new Error('Include at least one element in the section.')
+  if (controls !== undefined) section.inspector = sectionControls(section, controls, schemas)
   return section
 }
 
 export function buildDesignedSection(input: unknown, schemas: readonly PuckBlockSchema[]): BlockRecord {
   if (record(input) && Object.hasOwn(input, 'markup')) {
-    if (Object.keys(input).some(key => key !== 'title' && key !== 'markup')) {
+    if (Object.keys(input).some(key => !['title', 'markup', 'controls'].includes(key))) {
       throw new Error('Send either markup or layout and fields.')
     }
-    input = { title: input.title, ...compileDesignMarkup(input.markup) }
+    input = { title: input.title, controls: input.controls, ...compileDesignMarkup(input.markup) }
   }
-  if (!record(input) || Object.keys(input).some(key => !['title', 'layout', 'fields'].includes(key)) ||
+  if (!record(input) || Object.keys(input).some(key => !['title', 'layout', 'fields', 'controls'].includes(key)) ||
       typeof input.title !== 'string' || !input.title.trim() || !Array.isArray(input.fields)) {
     throw new Error('Provide a section title, a layout tree and a list of editable fields.')
   }
@@ -173,11 +319,12 @@ export function buildDesignedSection(input: unknown, schemas: readonly PuckBlock
   const section = buildPageSection({
     blockType: PAGE_SECTION, title: input.title, children: labels.map(label => byLabel.get(label)),
   }, schemas)
-  return {
+  const result = {
     ...section,
     design,
     children: (section.children as BlockRecord[]).map((block, index) => ({ ...block, blockName: labels[index] })),
   }
+  return input.controls === undefined ? result : { ...result, inspector: sectionControls(result, input.controls, schemas) }
 }
 
 export function safeSectionURL(input: unknown): string | undefined {

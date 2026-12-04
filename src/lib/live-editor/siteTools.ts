@@ -63,6 +63,24 @@ const reorderDesignSchema = inputSchema({
 export const designBrandGuidance = 'Use the current site’s established reds and blues with its existing neutral backgrounds and text colors. For CT House GOP, use Work Sans, brand navy (#000042), brand red (#A71E22), and existing neutrals such as slate and white. Choose off-brand colors only when the user explicitly asks for them.'
 
 const designTargetName = { type: 'string', minLength: 1, maxLength: 80 }
+const controlRowFields = {
+  type: 'array', minItems: 1, maxItems: 16, uniqueItems: true, items: designTargetName,
+  description: 'For a repeating field, show only these editable fields on each existing row, in this order. Omit to show the full array editor.',
+}
+const sectionControlsSchema = { type: 'array', maxItems: 16, items: inputSchema({
+  label: designTargetName,
+  target: { oneOf: [
+    inputSchema({ block: { ...designTargetName, description: 'Unique blockName within this section. Omit for the section itself.' }, field: designTargetName, rowFields: controlRowFields }, ['field']),
+    inputSchema({ blockId: { ...idSchema, description: 'Bind an existing block by ID when using set_section_controls.' }, field: designTargetName, rowFields: controlRowFields }, ['blockId', 'field']),
+    inputSchema({ layout: { oneOf: [
+      inputSchema({ field: designTargetName }, ['field']),
+      inputSchema({ anchor: designTargetName }, ['anchor']),
+    ] }, property: designTargetName, viewport: { type: 'string', enum: ['mobile', 'tablet'] } }, ['layout', 'property']),
+  ] },
+}, ['label', 'target']) }
+const setSectionControlsSchema = inputSchema({
+  type: { const: 'set_section_controls' }, blockId: idSchema, controls: sectionControlsSchema,
+}, ['type', 'blockId', 'controls'])
 const editDesignStylesSchema = inputSchema({
   type: { const: 'edit_design_styles' },
   blockId: idSchema,
@@ -127,8 +145,8 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     },
     {
       name: 'live_editor_edit_draft', title: 'Edit the local layout draft',
-      description: 'Make one reversible change in the open editor using its normal document operations and undo history. Requires the latest expectedRevision. Schema, IDs, list limits and supported rich-text storage are validated. Does not save, publish, navigate, upload, or send data. Read the draft afterward to inspect the result.' + (isPage ? ' Use edit_design_styles to change widths, spacing, or other styles on named layout nodes. Read the section by blockId to find its field labels and anchors. Use reorder_design to move a card or field within its parent. Use move_block for ordinary blocks and whole sections. ' + designBrandGuidance : ''),
-      inputSchema: inputSchema({ expectedRevision: revisionSchema, command: isPage ? { oneOf: [...commandSchema.oneOf, reorderDesignSchema, editDesignStylesSchema] } : commandSchema }, ['expectedRevision', 'command']),
+      description: 'Make one reversible change in the open editor using its normal document operations and undo history. Requires the latest expectedRevision. Schema, IDs, list limits and supported rich-text storage are validated. Does not save, publish, navigate, upload, or send data. Read the draft afterward to inspect the result.' + (isPage ? ' Use set_section_controls to expose existing child fields or styles in the left panel. Layout controls bind to a named field or anchor; content controls bind to a child blockId or unique blockName and schema field. For repeating fields, set rowFields to expose selected fields on every row. For example, target {blockId:"chart-id",field:"bars",rowFields:["value"]} for bar numbers only, or add "color" to show the brand swatches too. The command replaces the section’s list of controls. Read and retain any existing controls the user wants to keep. Use edit_design_styles to change widths, spacing, or other styles on named layout nodes. Read the section by blockId to find its field labels and anchors. Use reorder_design to move a card or field within its parent. Use move_block for ordinary blocks and whole sections. ' + designBrandGuidance : ''),
+      inputSchema: inputSchema({ expectedRevision: revisionSchema, command: isPage ? { oneOf: [...commandSchema.oneOf, reorderDesignSchema, editDesignStylesSchema, setSectionControlsSchema] } : commandSchema }, ['expectedRevision', 'command']),
       annotations: { readOnlyHint: false, untrustedContentHint: true, consequentialHint: false },
       execute: execute(value => {
         const input = inputObject(value, ['expectedRevision', 'command'])
@@ -172,7 +190,7 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
       }),
     }, {
       name: 'live_editor_insert_section', title: 'Compose a section in the page draft',
-      description: 'Insert a nested section in one undo step. Use the element catalog first. Supply native blockType, editable fields and children; rich text fields take plain text here. Optional beforeId selects a root block to insert before.',
+      description: 'Insert a nested section in one undo step. Use the element catalog first. Supply native blockType, editable fields and children; rich text fields take plain text here. For tabs, place sectionTabPanel children within sectionTabs. For a chart, use sectionBarChart with bars containing a label, numeric value, and optional color (blue, navy, or red). Add optional root controls to surface chosen fields in the left panel, addressed by the child blockName and field. Optional beforeId selects a root block to insert before.',
       inputSchema: inputSchema({ expectedRevision: revisionSchema, beforeId: idSchema, section: { type: 'object' } }, ['expectedRevision', 'section']),
       annotations: { readOnlyHint: false, untrustedContentHint: true, consequentialHint: false },
       execute: execute(value => {
@@ -186,13 +204,13 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     })
     tools.push({
       name: 'live_editor_design_section', title: 'Design a section and its editable fields',
-      description: 'Create an editable section as one local undo step. Send title plus markup, or title plus layout and fields. For markup, use one closed div, header, aside, section or footer with nested containers and native field tags. Example: <section style="display: grid; grid-template-columns: 1.45fr 1fr"><wg-heading ref="title">Budget overview</wg-heading><wg-video ref="video" youtube-url="https://youtu.be/123456789ab" style="max-width: 26rem" /></section>. Each wg-* tag needs a unique ref within the section. Use wg-heading (level optional), wg-text, wg-link and wg-button (href), wg-image (image ID, optional caption), wg-video (youtube-url or file ID, optional caption), wg-icon (symbol, size, color), or wg-form (form ID). Quote attributes and close all tags. Use id for jump links, style for CSS declarations, and style-mobile or style-tablet for responsive overrides. For JSON, layout nodes are {tag?,style?,responsive?,children} or {field,style?,responsive?}; bind each field to {name,element} with a native leaf blockType. Use camelCase JSON styles and anchor for jump links. Responsive styles support grid template columns, gap, padding, width, max width, align items and text align. Phone grids stack by default, and tablet uses base styles unless overridden. Group each card in its own container. ' + designBrandGuidance + ' Use aligned gutters and cap reading and media widths. Review the unsaved website preview at desktop, tablet and phone widths. This tool changes the local draft only.',
+      description: 'Create an editable section as one local undo step. Send title plus markup, or title plus layout and fields. For markup, use one closed div, header, aside, section or footer with nested containers and native field tags. Example: <section style="display: grid; grid-template-columns: 1.45fr 1fr"><wg-heading ref="title">Budget overview</wg-heading><wg-video ref="video" youtube-url="https://youtu.be/123456789ab" style="max-width: 26rem" /></section>. Each wg-* tag needs a unique ref within the section. Use wg-heading (level optional), wg-text, wg-link and wg-button (href), wg-image (image ID, optional caption), wg-video (youtube-url or file ID, optional caption), wg-icon (symbol, size, color), or wg-form (form ID). Quote attributes and close all tags. Use id for jump links, style for CSS declarations, and style-mobile or style-tablet for responsive overrides. For JSON, layout nodes are {tag?,style?,responsive?,children} or {field,style?,responsive?}; bind each field to {name,element} with a native leaf blockType such as sectionBarChart. To pin left-panel controls at creation, add controls like [{label:"Video width",target:{layout:{field:"video"},property:"maxWidth"}}]. For a content control, use target {block:"chart",field:"bars"}, where block is the field ref or name. Use camelCase JSON styles and anchor for jump links. Responsive styles support grid template columns, gap, padding, width, max width, align items and text align. Phone grids stack by default, and tablet uses base styles unless overridden. Group each card in its own container. ' + designBrandGuidance + ' Use aligned gutters and cap reading and media widths. Review the unsaved website preview at desktop, tablet and phone widths. This tool changes the local draft only.',
       inputSchema: inputSchema({
         expectedRevision: revisionSchema, beforeId: idSchema,
         section: { oneOf: [
-          inputSchema({ title: { type: 'string' }, markup: { type: 'string', minLength: 1, maxLength: MAX_DESIGN_MARKUP } }, ['title', 'markup']),
+          inputSchema({ title: { type: 'string' }, markup: { type: 'string', minLength: 1, maxLength: MAX_DESIGN_MARKUP }, controls: sectionControlsSchema }, ['title', 'markup']),
           inputSchema({
-            title: { type: 'string' }, layout: { type: 'object' },
+            title: { type: 'string' }, layout: { type: 'object' }, controls: sectionControlsSchema,
             fields: { type: 'array', maxItems: 16, items: inputSchema({ name: { type: 'string' }, element: { type: 'object' } }, ['name', 'element']) },
           }, ['title', 'layout', 'fields']),
         ] },

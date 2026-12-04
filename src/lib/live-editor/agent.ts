@@ -1,5 +1,6 @@
-import { buildDesignedSection, buildPageSection, editDesignStyles, reorderDesignNode } from './pageSections'
+import { bindSectionControls, buildDesignedSection, buildPageSection, editDesignStyles, PAGE_SECTION, reorderDesignNode, sectionControls } from './pageSections'
 import { parseDesignLayout } from '@/components/blocks/composable-section/DesignedSection'
+import { resolveChartBarColor } from '@/components/blocks/composable-section/chartData'
 import { sectionYouTubeEmbed } from '@/components/blocks/composable-section/media'
 /** Local editor commands shared by browser tools and a future embedded agent. */
 import type { PuckBlockSchema, PuckFieldSchema } from '../puck/types'
@@ -20,6 +21,7 @@ export type EditorCommand =
   | { type: 'move_block'; blockId: Id; destination: SlotAddress; beforeId?: Id | null }
   | { type: 'reorder_design'; blockId: Id; parentPath: number[]; from: number; to: number }
   | { type: 'edit_design_styles'; blockId: Id; edits: Array<{ target: { field: string } | { anchor: string } | { path: number[] }; style: Record<string, string>; viewport?: 'mobile' | 'tablet' }> }
+  | { type: 'set_section_controls'; blockId: Id; controls: unknown }
   | { type: 'duplicate_block' | 'remove_block'; blockId: Id }
   | { type: 'edit_array'; blockId: Id; path: Path; action: OwnedArrayAction }
 export type EditorCommandOptions = { schemas: readonly PuckBlockSchema[]; revision: number; expectedRevision: number }
@@ -121,7 +123,11 @@ function validateFieldValue(field: PuckFieldSchema, value: unknown): void {
     return
   }
   if (field.type === 'checkbox') { if (typeof value !== 'boolean') throw new Error('Yes/No fields require true or false.'); return }
-  if (field.type === 'number') { if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('A finite number is required.'); return }
+  if (field.type === 'number') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('A finite number is required.')
+    if (field.min !== undefined && value < field.min) throw new Error(`The value must be at least ${field.min}.`)
+    return
+  }
   if (field.options?.length) { if (!field.options.some(option => option.value === value)) throw new Error('Choose a value from the field options.'); return }
   if (field.type === 'relationship' || field.type === 'upload') { relationshipValue(field, value); return }
   if (field.type === 'json' || field.type === 'point') { safeJSON(value); return }
@@ -245,7 +251,11 @@ export function applyEditorCommand(page: PageDocument, command: unknown, options
   } else {
     const blockId = id(input.blockId, 'Block')
     const block = getBlock(page, blockId, documentOptions)
-    if (type === 'move_block') {
+    if (type === 'set_section_controls') {
+      exactKeys(input, ['type', 'blockId', 'controls'], 'command')
+      if (page.collection !== 'pages' || block.blockType !== PAGE_SECTION) throw new Error('Choose a page section.')
+      result = updateBlock(page, blockId, bindSectionControls(block, input.controls, options.schemas), documentOptions)
+    } else if (type === 'move_block') {
       exactKeys(input, ['type', 'blockId', 'destination', 'beforeId'], 'command')
       result = moveBlock(page, blockId, destinationValue(input.destination), input.beforeId == null ? null : id(input.beforeId, 'Before block'), documentOptions)
     } else if (type === 'duplicate_block' || type === 'remove_block') {
@@ -259,6 +269,7 @@ export function applyEditorCommand(page: PageDocument, command: unknown, options
         if (!Object.hasOwn(input, 'value')) throw new Error('A field value is required.')
         validateFieldValue(resolved.field, input.value)
         if (resolved.field.name === 'design' && input.value != null) parseDesignLayout(input.value)
+        if (resolved.field.name === 'inspector' && input.value != null) sectionControls(block, input.value, options.schemas)
         if (resolved.field.name === 'youtubeUrl' && input.value && !sectionYouTubeEmbed(input.value)) {
           throw new Error('Use a valid YouTube video URL.')
         }
@@ -289,7 +300,9 @@ function readableFields(value: RecordValue, fields: PuckFieldSchema[]): RecordVa
     else if ((field.type === 'array' || field.type === 'blocks') && Array.isArray(stored)) result[field.name] = stored.map(row => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) return null
       const rowFields = field.type === 'blocks' ? field.blocks?.find(schema => schema.slug === row.blockType)?.fields || [] : field.fields || []
-      return { id: row.id, ...(field.type === 'blocks' ? { blockType: row.blockType } : {}), ...readableFields(row, rowFields) }
+      const fields = readableFields(row, rowFields)
+      if (value.blockType === 'sectionBarChart' && field.name === 'bars') fields.color = resolveChartBarColor(row.color, row.highlight)
+      return { id: row.id, ...(field.type === 'blocks' ? { blockType: row.blockType } : {}), ...fields }
     })
     else if (field.type === 'relationship' || field.type === 'upload') {
       const relation = (item: unknown): unknown => {
@@ -312,6 +325,7 @@ export function readEditorSnapshot(state: EditorAgentState, blockId?: Id) {
     seen.add(String(block.id))
     const schema = findBlockSchema(block.blockType, state.schemas)
     return [{ id: block.id, blockType: block.blockType, label: schema?.label || block.blockType || 'Unknown block',
+      ...(state.document.collection === 'pages' && typeof block.blockName === 'string' && block.blockName ? { name: block.blockName } : {}),
       slotId: slot.id, editable: Boolean(schema), ...(blockId != null && String(blockId) === String(block.id) && schema ? { fields: readableFields(block, schema.fields) } : {}) }]
   }))
   if (blockId != null && !blocks.some(block => String(block.id) === String(blockId))) throw new Error('This block no longer exists.')

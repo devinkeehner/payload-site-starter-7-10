@@ -98,6 +98,7 @@ function normalizeField(field: Field): PuckFieldSchema | null {
   }
 
   if (!('name' in field) || typeof field.name !== 'string') return null
+  if ('custom' in field && field.custom?.liveEditor === false) return null
   const defaultValue = 'defaultValue' in field ? toSerializableValue(field.defaultValue) : undefined
 
   const normalized: PuckFieldSchema = {
@@ -112,6 +113,7 @@ function normalizeField(field: Field): PuckFieldSchema | null {
   if ('minRows' in field && typeof field.minRows === 'number') normalized.minRows = field.minRows
   if ('maxRows' in field && typeof field.maxRows === 'number') normalized.maxRows = field.maxRows
   if ('maxLength' in field && typeof field.maxLength === 'number') normalized.maxLength = field.maxLength
+  if (field.type === 'number' && typeof field.min === 'number') normalized.min = field.min
   if ('relationTo' in field) normalized.relationTo = field.relationTo as string | string[]
   if ('mimeTypes' in field && Array.isArray(field.mimeTypes)) normalized.mimeTypes = field.mimeTypes
 

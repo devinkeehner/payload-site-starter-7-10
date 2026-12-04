@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { safeSectionURL } from '@/lib/live-editor/pageSections'
 import styles from './section.module.css'
 import { SectionIcon } from './SectionIcon'
+import { SectionBarChartPreview } from './SectionBarChartPreview'
 import { sectionMediaURL, sectionYouTubeEmbed } from './media'
 
 type Block = Record<string, unknown>
@@ -25,6 +26,12 @@ export function SectionElement({ block, children, resolveMedia = value => value,
   const columnCount = Array.isArray(block.children) ? Math.max(1, Math.min(4, block.children.length)) : 1
   const placeholder = (label: string) => editing ? <span className={styles.placeholder}>{label}</span> : null
   switch (block.blockType) {
+    case 'sectionBarChart':
+      return <SectionBarChartPreview block={block} />
+    case 'sectionTabs':
+      return <section className={styles.stack} aria-label={asText(block.title) || 'Tabs'}>{children}</section>
+    case 'sectionTabPanel':
+      return <section className={styles.card}><h3 className={styles.heading}>{text('title') || 'Tab'}</h3>{children}</section>
     case 'composableSection':
       return <section className={styles.section} data-designed-section={block.design != null || undefined} data-tone={asText(block.tone)}>{children}</section>
     case 'sectionColumns':

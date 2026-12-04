@@ -10,6 +10,7 @@ import { createLexicalValueFromText, getPlainTextFromLexical } from '@/lib/live-
 import { buildUnsteadyDefaults, cloneUnsteadyRow, createUnsteadyBlock, flattenUnsteadyFields, isUnsteadyInternalField, unsteadyID } from '@/lib/live-editor/catalog'
 import { isUnsteadyCompanionTextField } from '@/lib/live-editor/textCapabilities'
 import { SectionIcon } from '@/components/blocks/composable-section/SectionIcon'
+import { chartBarColors, resolveChartBarColor } from '@/components/blocks/composable-section/chartData'
 import { LiveEmailLexicalTextEditor } from './LiveEmailLexicalTextEditor'
 import { LiveEmailMediaField } from './LiveEmailMediaField'
 import { LiveEmailRelationshipField } from './LiveEmailRelationshipField'
@@ -40,9 +41,10 @@ export type LiveEmailFieldsProps = {
   lexicalBlockSchemas: PuckBlockSchema[]
   readOnly?: boolean
   onArrayAction?: (action: LiveEmailArrayAction) => void
+  hideRootArrayActions?: boolean
   renderText?: (props: LiveEmailTextRenderProps) => ReactNode
 }
-type FieldContext = Pick<LiveEmailFieldsProps, 'lexicalBlockSchemas' | 'readOnly' | 'onArrayAction' | 'renderText'> & { blockType: string; textBase: number }
+type FieldContext = Pick<LiveEmailFieldsProps, 'lexicalBlockSchemas' | 'readOnly' | 'onArrayAction' | 'hideRootArrayActions' | 'renderText'> & { blockType: string; textBase: number }
 const record = (value: unknown): RecordValue => value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : {}
 const labelFor = (field: EmailFieldSchema) => field.label || formatFieldLabel(field.name)
 
@@ -54,6 +56,7 @@ const SWATCHES: Record<string, string> = {
   primary: '#0b1e3a', accent: '#7a0012',
   white: '#fff', dark: '#0f172a', muted: '#f6f7f9',
 }
+const CHART_SWATCHES = Object.fromEntries(Object.entries(chartBarColors).map(([name, { fill }]) => [name, fill]))
 
 export function LiveEmailFields(props: LiveEmailFieldsProps) {
   return <div className={styles.inspector} data-live-editor-inspector>
@@ -132,8 +135,11 @@ function Field({ field, owner, onOwnerChange, path, context }: {
       : <LiveEmailRelationshipField field={field} value={value} onChange={change} readOnly={context.readOnly} />
   } else if (field.options?.length) {
     const options = field.options
-    const selected = field.hasMany ? Array.isArray(value) ? value : [] : [value ?? field.defaultValue]
-    const colorOptions = !field.hasMany && options.every(option => typeof option.value === 'string' && Object.hasOwn(SWATCHES, option.value))
+    const chartColor = context.blockType === 'sectionBarChart' && field.name === 'color'
+    const selectedValue = chartColor ? resolveChartBarColor(value, owner.highlight) : value ?? field.defaultValue
+    const selected = field.hasMany ? Array.isArray(value) ? value : [] : [selectedValue]
+    const swatches = chartColor ? CHART_SWATCHES : SWATCHES
+    const colorOptions = !field.hasMany && options.every(option => typeof option.value === 'string' && Object.hasOwn(swatches, option.value))
     if (colorOptions || field.type === 'radio' || field.hasMany) {
       input = <div className={colorOptions ? styles.swatches : styles.choices} role={field.hasMany ? 'group' : 'radiogroup'} aria-labelledby={`${id}-label`}>
         {options.map((option, index) => {
@@ -141,7 +147,7 @@ function Field({ field, owner, onOwnerChange, path, context }: {
           return <label className={styles.choice} data-selected={active} key={index}>
             <input type={field.hasMany ? 'checkbox' : 'radio'} name={id} disabled={context.readOnly} checked={active}
               onChange={() => change(field.hasMany ? active ? selected.filter(item => item !== option.value) : [...selected, option.value] : option.value)} />
-            {colorOptions ? <span aria-hidden className={styles.swatch} style={{ background: SWATCHES[String(option.value)] }} /> : null}
+            {colorOptions ? <span aria-hidden className={styles.swatch} style={{ background: swatches[String(option.value)] }} /> : null}
             <span>{option.label || String(option.value)}</span>{active ? <Check size={14} aria-hidden /> : null}
           </label>
         })}
@@ -159,8 +165,11 @@ function Field({ field, owner, onOwnerChange, path, context }: {
   } else if (field.type === 'textarea') {
     input = <textarea id={id} rows={4} value={typeof value === 'string' ? value : ''} readOnly={context.readOnly} onChange={event => change(event.target.value)} />
   } else if (field.type === 'number') {
-    input = <input id={id} type="number" step="any" value={typeof value === 'number' ? value : ''} readOnly={context.readOnly}
-      onChange={event => change(event.target.value === '' ? null : Number.isFinite(event.target.valueAsNumber) ? event.target.valueAsNumber : value)} />
+    input = <input id={id} type="number" step="any" min={field.min} value={typeof value === 'number' ? value : ''} readOnly={context.readOnly}
+      onChange={event => {
+        if (event.target.value === '') change(null)
+        else if (Number.isFinite(event.target.valueAsNumber) && !event.target.validity.rangeUnderflow) change(event.target.valueAsNumber)
+      }} />
   } else {
     input = <input id={id} type={field.type === 'email' ? 'email' : 'text'} value={typeof value === 'string' || typeof value === 'number' ? String(value) : ''}
       readOnly={context.readOnly} onChange={event => change(event.target.value)} />
@@ -242,6 +251,7 @@ function ArrayField({ field, value, onChange, path, context }: {
   const max = field.maxRows ?? Infinity
   const min = field.minRows ?? 0
   const label = labelFor(field)
+  const showActions = !context.hideRootArrayActions || path.length !== 1
   const mutate = (action: Omit<LiveEmailArrayAction, 'path'>) => {
     if (context.readOnly || (['add', 'duplicate'].includes(action.type) && rows.length >= max) || action.type === 'remove' && rows.length <= min) return
     try {
@@ -272,12 +282,12 @@ function ArrayField({ field, value, onChange, path, context }: {
       const title = row.label || row.heading || row.title || row.name || row.blockName || schema?.label || `Item ${index + 1}`
       return <details className={styles.arrayRow} key={typeof row.id === 'string' || typeof row.id === 'number' ? row.id : index} open={rows.length === 1 || undefined}>
         <summary><span>{String(title).slice(0, 80)}</span><small>{index + 1}</small></summary>
-        <div className={styles.rowActions}>
+        {showActions && <div className={styles.rowActions}>
           <button type="button" title="Move earlier" aria-label={`Move ${title} earlier`} disabled={context.readOnly || index === 0} onClick={() => mutate({ type: 'move', index, toIndex: index - 1 })}><ArrowUp size={15} />Earlier</button>
           <button type="button" title="Move later" aria-label={`Move ${title} later`} disabled={context.readOnly || index === rows.length - 1} onClick={() => mutate({ type: 'move', index, toIndex: index + 1 })}><ArrowDown size={15} />Later</button>
           <button type="button" aria-label={`Duplicate ${title}`} disabled={context.readOnly || rows.length >= max} onClick={() => mutate({ type: 'duplicate', index })}><Copy size={15} />Copy</button>
           <button type="button" aria-label={`Remove ${title}`} disabled={context.readOnly || rows.length <= min} onClick={() => mutate({ type: 'remove', index })}><Trash2 size={15} />Remove</button>
-        </div>
+        </div>}
         {field.type === 'blocks' && !schema ? <p className={styles.notice}>This saved block is preserved. Its fields are not available in this editor.</p>
           : <Fields fields={schema?.fields || field.fields || []} value={row} path={[...path, index]}
             context={schema ? { ...context, blockType: schema.slug, textBase: path.length + 1 } : context}
@@ -285,7 +295,7 @@ function ArrayField({ field, value, onChange, path, context }: {
       </details>
     })}
     {!rows.length ? <p className={styles.empty}>No {label.toLowerCase()} yet.</p> : null}
-    <div className={styles.addRow}>
+    {showActions && <div className={styles.addRow}>
       {field.type === 'blocks' ? <select aria-label={`New ${label} type`} value={blockType} disabled={context.readOnly || rows.length >= max} onChange={event => setBlockType(event.target.value)}>
         {field.blocks?.map(block => <option value={block.slug} key={block.slug}>{block.label}</option>)}
       </select> : null}
@@ -294,7 +304,7 @@ function ArrayField({ field, value, onChange, path, context }: {
         const item = field.type === 'blocks' && schema ? createUnsteadyBlock(schema) : { ...buildUnsteadyDefaults(field.fields || []), id: unsteadyID() }
         mutate({ type: 'add', item })
       }}><Plus size={16} aria-hidden />Add {field.type === 'blocks' ? 'block' : 'item'}</button>
-    </div>
+    </div>}
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}
   </section>
 }

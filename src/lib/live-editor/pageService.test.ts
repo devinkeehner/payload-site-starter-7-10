@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { PAGE_LAYOUT_BLOCKS } from '@/lib/blocks/pageLayoutBlocks'
 import { getPageBuilderSchema } from '@/lib/puck/schema'
 import { applyEditorCommand } from './agent'
-import { buildDesignedSection, buildPageSection, PAGE_SECTION } from './pageSections'
+import { buildDesignedSection, buildPageSection, PAGE_SECTION, parseSectionControls, resolveSectionControl } from './pageSections'
 import { loadEditorPage, saveEditorPage, savePageSection } from './pageService'
 import { createUnsteadyAgentTools } from './siteTools'
 
@@ -30,6 +30,82 @@ function request(pageTenant = 'site-a', fileTenant = 'site-a') {
 }
 
 describe('composable pages', () => {
+  it('exposes chart data in a nested tab and keeps the binding local to a copied section', async () => {
+    const page = { collection: 'pages', layout: [legacy] }
+    const inserted = applyEditorCommand(page, { type: 'insert_section', section: {
+      blockType: PAGE_SECTION, children: [{ blockType: 'sectionTabs', children: [{
+        blockType: 'sectionTabPanel', title: 'Spending', children: [{
+          blockType: 'sectionBarChart', title: 'Road budget', bars: [{ label: 'Repairs', value: 10, color: 'blue' }],
+        }],
+      }] }],
+    } }, { schemas, revision: 0, expectedRevision: 0 })
+    const section = inserted.document.layout![1]!
+    const descend = (block: typeof section) => (block.children as typeof section[])[0]!
+    const chart = descend(descend(descend(section)))
+    let state = { document: inserted.document, schemas, revision: 1 }
+    const edit = createUnsteadyAgentTools({ getState: () => state,
+      commit: ({ document, revision }) => { state = { document, schemas, revision } },
+    }).find(tool => tool.name === 'live_editor_edit_draft')!
+    const command = { type: 'set_section_controls', blockId: section.id, controls: [
+      { label: 'Bar values', target: { blockId: chart.id, field: 'bars', rowFields: ['value'] } },
+    ] }
+    expect((await edit.execute({ expectedRevision: 1, command: { ...command, controls: [
+      { label: 'Unavailable', target: { blockId: legacy.id, field: 'form' } },
+    ] } })).isError).toBe(true)
+    for (const target of [
+      { field: 'bars', rowFields: ['highlight'] },
+      { field: 'bars', rowFields: ['value', 'value'] },
+      { field: 'title', rowFields: ['value'] },
+    ]) {
+      expect((await edit.execute({ expectedRevision: 1, command: { ...command, controls: [
+        { label: 'Invalid projection', target: { blockId: chart.id, ...target } },
+      ] } })).isError).toBe(true)
+    }
+    expect((await edit.execute({ expectedRevision: 1, command })).structuredContent).toMatchObject({ revision: 2 })
+    expect((await edit.execute({ expectedRevision: 2, command: {
+      type: 'set_field', blockId: chart.id, path: ['bars', 0, 'value'], value: -3,
+    } })).isError).toBe(true)
+    expect((await edit.execute({ expectedRevision: 2, command: {
+      type: 'set_field', blockId: chart.id, path: ['bars', 0, 'color'], value: '#087f8c',
+    } })).isError).toBe(true)
+    for (const [revision, field, value] of [[2, 'value', 25], [3, 'color', 'navy']] as const) {
+      expect((await edit.execute({ expectedRevision: revision, command: {
+        type: 'set_field', blockId: chart.id, path: ['bars', 0, field], value,
+      } })).structuredContent).toMatchObject({ revision: revision + 1 })
+    }
+    const duplicate = applyEditorCommand(state.document, { type: 'duplicate_block', blockId: section.id },
+      { schemas, revision: 4, expectedRevision: 4 })
+    const copy = duplicate.document.layout!.find(block => block.id === duplicate.selectedId)!
+    const [control] = parseSectionControls(copy.inspector)
+    const resolved = resolveSectionControl(copy, control!, schemas)
+    expect(resolved).toMatchObject({ kind: 'field', projectedRows: true, field: { name: 'bars', fields: [{ name: 'value' }] }, block: {
+      bars: [{ label: 'Repairs', value: 25, color: 'navy' }],
+    } })
+    if (resolved.kind !== 'field') throw new Error('Expected a field control.')
+    expect(resolved.field.fields?.map(field => field.name)).toEqual(['value'])
+    expect(resolved.kind === 'field' && resolved.block.id).not.toBe(chart.id)
+    const exposed = await edit.execute({ expectedRevision: 4, command: { ...command, controls: [
+      { label: 'Colors and values', target: { blockId: chart.id, field: 'bars', rowFields: ['color', 'value'] } },
+    ] } })
+    expect(exposed.structuredContent).toMatchObject({ revision: 5 })
+    const updated = state.document.layout![1]!
+    const [updatedControl] = parseSectionControls(updated.inspector)
+    expect(resolveSectionControl(updated, updatedControl!, schemas)).toMatchObject({
+      field: { fields: [{ name: 'color' }, { name: 'value' }] },
+      block: { bars: [{ label: 'Repairs', value: 25, color: 'navy' }] },
+    })
+  })
+
+  it('exposes a responsive style control on a named layout node during design creation', () => {
+    const section = buildDesignedSection({
+      title: 'Preview',
+      markup: '<section id="main" style-tablet="gap: 2rem"><wg-heading ref="headline">Budget</wg-heading></section>',
+      controls: [{ label: 'Tablet spacing', target: { layout: { anchor: 'main' }, property: 'gap', viewport: 'tablet' } }],
+    }, schemas)
+    const [control] = parseSectionControls(section.inspector)
+    expect(resolveSectionControl(section, control!, schemas)).toMatchObject({ kind: 'style', value: '2rem' })
+  })
+
   it('inserts the tree in one revision and rejects stale or invalid compositions', () => {
     const page = { collection: 'pages', layout: [legacy] }
     const options = { schemas, revision: 0, expectedRevision: 0 }

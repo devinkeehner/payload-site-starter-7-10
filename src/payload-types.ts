@@ -2620,6 +2620,15 @@ export interface PageComposableSection {
     | number
     | boolean
     | null;
+  inspector?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   children?:
     | (
         | PageSectionHeading
@@ -2637,10 +2646,12 @@ export interface PageComposableSection {
         | PageSectionList
         | PageSectionDivider
         | PageSectionForm
+        | PageSectionBarChart
         | PageSectionCard
         | PageSectionStack
         | PageSectionColumns
         | PageSectionGrid
+        | PageSectionTabs
       )[]
     | null;
   id?: string | null;
@@ -2870,6 +2881,28 @@ export interface PageSectionForm {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionBarChart".
+ */
+export interface PageSectionBarChart {
+  title?: string | null;
+  description?: string | null;
+  orientation?: ('vertical' | 'horizontal') | null;
+  format?: ('number' | 'dollars') | null;
+  bars?:
+    | {
+        label: string;
+        value: number;
+        color?: ('blue' | 'navy' | 'red') | null;
+        highlight?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionBarChart';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "PageSectionCard".
  */
 export interface PageSectionCard {
@@ -2890,6 +2923,7 @@ export interface PageSectionCard {
         | PageSectionList
         | PageSectionDivider
         | PageSectionForm
+        | PageSectionBarChart
       )[]
     | null;
   id?: string | null;
@@ -2918,6 +2952,7 @@ export interface PageSectionStack {
         | PageSectionList
         | PageSectionDivider
         | PageSectionForm
+        | PageSectionBarChart
         | PageSectionCard
       )[]
     | null;
@@ -2958,6 +2993,7 @@ export interface PageSectionColumn {
         | PageSectionList
         | PageSectionDivider
         | PageSectionForm
+        | PageSectionBarChart
         | PageSectionCard
         | PageSectionStack
       )[]
@@ -2989,12 +3025,58 @@ export interface PageSectionGrid {
         | PageSectionList
         | PageSectionDivider
         | PageSectionForm
+        | PageSectionBarChart
         | PageSectionCard
       )[]
     | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'sectionGrid';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionTabs".
+ */
+export interface PageSectionTabs {
+  title?: string | null;
+  children?: PageSectionTabPanel[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionTabs';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionTabPanel".
+ */
+export interface PageSectionTabPanel {
+  title?: string | null;
+  children?:
+    | (
+        | PageSectionHeading
+        | PageSectionText
+        | PageSectionImage
+        | PageSectionLink
+        | PageSectionButton
+        | PageSectionDocument
+        | PageSectionVideo
+        | PageSectionGallery
+        | PageSectionIcon
+        | PageSectionQuote
+        | PageSectionStatistic
+        | PageSectionCallout
+        | PageSectionList
+        | PageSectionDivider
+        | PageSectionForm
+        | PageSectionBarChart
+        | PageSectionCard
+        | PageSectionStack
+        | PageSectionColumns
+        | PageSectionGrid
+      )[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionTabPanel';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -5592,6 +5674,7 @@ export interface PageComposableSectionSelect<T extends boolean = true> {
   title?: T;
   tone?: T;
   design?: T;
+  inspector?: T;
   children?:
     | T
     | {
@@ -5610,10 +5693,12 @@ export interface PageComposableSectionSelect<T extends boolean = true> {
         sectionList?: T | PageSectionListSelect<T>;
         sectionDivider?: T | PageSectionDividerSelect<T>;
         sectionForm?: T | PageSectionFormSelect<T>;
+        sectionBarChart?: T | PageSectionBarChartSelect<T>;
         sectionCard?: T | PageSectionCardSelect<T>;
         sectionStack?: T | PageSectionStackSelect<T>;
         sectionColumns?: T | PageSectionColumnsSelect<T>;
         sectionGrid?: T | PageSectionGridSelect<T>;
+        sectionTabs?: T | PageSectionTabsSelect<T>;
       };
   id?: T;
   blockName?: T;
@@ -5767,6 +5852,27 @@ export interface PageSectionFormSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionBarChart_select".
+ */
+export interface PageSectionBarChartSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  orientation?: T;
+  format?: T;
+  bars?:
+    | T
+    | {
+        label?: T;
+        value?: T;
+        color?: T;
+        highlight?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "PageSectionCard_select".
  */
 export interface PageSectionCardSelect<T extends boolean = true> {
@@ -5788,6 +5894,7 @@ export interface PageSectionCardSelect<T extends boolean = true> {
         sectionList?: T | PageSectionListSelect<T>;
         sectionDivider?: T | PageSectionDividerSelect<T>;
         sectionForm?: T | PageSectionFormSelect<T>;
+        sectionBarChart?: T | PageSectionBarChartSelect<T>;
       };
   id?: T;
   blockName?: T;
@@ -5815,6 +5922,7 @@ export interface PageSectionStackSelect<T extends boolean = true> {
         sectionList?: T | PageSectionListSelect<T>;
         sectionDivider?: T | PageSectionDividerSelect<T>;
         sectionForm?: T | PageSectionFormSelect<T>;
+        sectionBarChart?: T | PageSectionBarChartSelect<T>;
         sectionCard?: T | PageSectionCardSelect<T>;
       };
   id?: T;
@@ -5857,6 +5965,7 @@ export interface PageSectionColumnSelect<T extends boolean = true> {
         sectionList?: T | PageSectionListSelect<T>;
         sectionDivider?: T | PageSectionDividerSelect<T>;
         sectionForm?: T | PageSectionFormSelect<T>;
+        sectionBarChart?: T | PageSectionBarChartSelect<T>;
         sectionCard?: T | PageSectionCardSelect<T>;
         sectionStack?: T | PageSectionStackSelect<T>;
       };
@@ -5887,7 +5996,55 @@ export interface PageSectionGridSelect<T extends boolean = true> {
         sectionList?: T | PageSectionListSelect<T>;
         sectionDivider?: T | PageSectionDividerSelect<T>;
         sectionForm?: T | PageSectionFormSelect<T>;
+        sectionBarChart?: T | PageSectionBarChartSelect<T>;
         sectionCard?: T | PageSectionCardSelect<T>;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionTabs_select".
+ */
+export interface PageSectionTabsSelect<T extends boolean = true> {
+  title?: T;
+  children?:
+    | T
+    | {
+        sectionTabPanel?: T | PageSectionTabPanelSelect<T>;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionTabPanel_select".
+ */
+export interface PageSectionTabPanelSelect<T extends boolean = true> {
+  title?: T;
+  children?:
+    | T
+    | {
+        sectionHeading?: T | PageSectionHeadingSelect<T>;
+        sectionText?: T | PageSectionTextSelect<T>;
+        sectionImage?: T | PageSectionImageSelect<T>;
+        sectionLink?: T | PageSectionLinkSelect<T>;
+        sectionButton?: T | PageSectionButtonSelect<T>;
+        sectionDocument?: T | PageSectionDocumentSelect<T>;
+        sectionVideo?: T | PageSectionVideoSelect<T>;
+        sectionGallery?: T | PageSectionGallerySelect<T>;
+        sectionIcon?: T | PageSectionIconSelect<T>;
+        sectionQuote?: T | PageSectionQuoteSelect<T>;
+        sectionStatistic?: T | PageSectionStatisticSelect<T>;
+        sectionCallout?: T | PageSectionCalloutSelect<T>;
+        sectionList?: T | PageSectionListSelect<T>;
+        sectionDivider?: T | PageSectionDividerSelect<T>;
+        sectionForm?: T | PageSectionFormSelect<T>;
+        sectionBarChart?: T | PageSectionBarChartSelect<T>;
+        sectionCard?: T | PageSectionCardSelect<T>;
+        sectionStack?: T | PageSectionStackSelect<T>;
+        sectionColumns?: T | PageSectionColumnsSelect<T>;
+        sectionGrid?: T | PageSectionGridSelect<T>;
       };
   id?: T;
   blockName?: T;

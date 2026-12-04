@@ -51,7 +51,7 @@ const editVerbs: Record<string, string> = {
   live_editor_design_section: 'Designed', live_editor_insert_section: 'Added', live_editor_undo: 'Undid an edit',
   live_editor_redo: 'Redid an edit', set_field: 'Updated', edit_text: 'Edited', insert_block: 'Added',
   move_block: 'Moved', duplicate_block: 'Duplicated', remove_block: 'Removed a block',
-  reorder_design: 'Reordered', edit_design_styles: 'Updated layout styles', edit_array: 'Updated',
+  reorder_design: 'Reordered', set_section_controls: 'Updated section controls', edit_design_styles: 'Updated layout styles', edit_array: 'Updated',
 }
 
 function objectValue(value: unknown) {
