@@ -40,6 +40,7 @@ export function useUnsteadyAgentTools(binding: UnsteadyAgentBinding & { enabled?
   const hasPreview = Boolean(binding.preview)
   const hasSections = Boolean(binding.sections)
   const hasMedia = Boolean(binding.searchMedia)
+  const hasSitePreview = Boolean(binding.stageSitePreview)
   useEffect(() => {
     if (!enabled) { setStatus('unavailable'); return }
     // Current draft: document.modelContext + abortable registration.
@@ -55,6 +56,7 @@ export function useUnsteadyAgentTools(binding: UnsteadyAgentBinding & { enabled?
     const tools = createUnsteadyAgentTools({ getState: () => latest.current.getState(), commit: result => latest.current.commit(result),
       ...(hasUndo ? { undo: () => latest.current.undo?.() } : {}), ...(hasRedo ? { redo: () => latest.current.redo?.() } : {}),
       ...(hasMedia ? { searchMedia: (kind, query) => latest.current.searchMedia!(kind, query) } : {}),
+      ...(hasSitePreview ? { stageSitePreview: (state, signal) => latest.current.stageSitePreview!(state, signal) } : {}),
       ...(hasSections ? { sections: { save: (name, section) => latest.current.sections!.save(name, section) } } : {}),
       ...(hasPreview ? { preview: { read: () => latest.current.preview!.read(), scroll: (target: PreviewScrollTarget) => latest.current.preview!.scroll(target) } } : {}),
     }, controller.signal)
@@ -64,6 +66,6 @@ export function useUnsteadyAgentTools(binding: UnsteadyAgentBinding & { enabled?
       else setStatus('ready')
     }).catch(() => { if (!disposed) setStatus('error') })
     return () => { disposed = true; controller.abort(); cleanup?.() }
-  }, [enabled, hasUndo, hasRedo, hasPreview, hasSections, hasMedia])
+  }, [enabled, hasUndo, hasRedo, hasPreview, hasSections, hasMedia, hasSitePreview])
   return { available: status === 'ready', status }
 }

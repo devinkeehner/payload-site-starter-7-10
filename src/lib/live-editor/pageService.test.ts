@@ -5,6 +5,7 @@ import { getPageBuilderSchema } from '@/lib/puck/schema'
 import { applyEditorCommand } from './agent'
 import { buildDesignedSection, buildPageSection, PAGE_SECTION } from './pageSections'
 import { loadEditorPage, saveEditorPage, savePageSection } from './pageService'
+import { createUnsteadyAgentTools } from './siteTools'
 
 const updatedAt = '2026-11-26T20:00:00Z'
 const legacy = { id: 'old-form', blockType: 'formBlock', form: 'existing-form' }
@@ -118,5 +119,60 @@ describe('composable pages', () => {
     await expect(saveEditorPage(req, 'page', { expectedUpdatedAt: '2026-11-26T19:00:00Z', page: { layout: [section] } })).rejects.toMatchObject({ status: 409 })
     expect(create).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('applies targeted style edits through the draft tool as one validated revision', async () => {
+    const section = {
+      id: 'hero', blockType: PAGE_SECTION,
+      design: { tag: 'section', children: [
+        { tag: 'div', anchor: 'hero-columns', style: { display: 'grid', gap: '2rem' }, children: [
+          { field: 'Video', style: { width: '100%' } },
+        ] },
+      ] },
+      children: [{ id: 'video', blockType: 'sectionVideo', blockName: 'Video', youtubeUrl: 'https://youtu.be/2Ex83c49EJ8' }],
+    }
+    let state = { document: { collection: 'pages', layout: [section, legacy] }, schemas, revision: 3 }
+    const commit = vi.fn(({ document, revision }) => { state = { ...state, document, revision } })
+    const tool = createUnsteadyAgentTools({ getState: () => state, commit })
+      .find(({ name }) => name === 'live_editor_edit_draft')!
+    const command = {
+      type: 'edit_design_styles', blockId: section.id, edits: [
+        { target: { anchor: 'hero-columns' }, style: { gridTemplateColumns: '1.45fr 1fr' } },
+        { target: { field: 'Video' }, style: { maxWidth: '26rem' } },
+      ],
+    }
+    const input = { expectedRevision: 3, command }
+    for (const invalid of [
+      { target: { field: 'Missing' }, style: { maxWidth: '26rem' } },
+      { target: { field: 'Video' }, style: { maxWidth: 'url(example.com)' } },
+    ]) {
+      const response = await tool.execute({ ...input, command: { ...command, edits: [command.edits[0], invalid] } })
+      expect(response.isError).toBe(true)
+    }
+    expect(commit).not.toHaveBeenCalled()
+    expect(state.document.layout[0]).toBe(section)
+    expect((await tool.execute(input)).structuredContent).toMatchObject({ revision: 4, selectedId: section.id })
+    expect(commit).toHaveBeenCalledTimes(1)
+    expect(state.document.layout).toEqual([{
+      ...section, design: { tag: 'section', children: [
+        { tag: 'div', anchor: 'hero-columns', style: { display: 'grid', gap: '2rem', gridTemplateColumns: '1.45fr 1fr' }, children: [
+          { field: 'Video', style: { width: '100%', maxWidth: '26rem' } },
+        ] },
+      ] },
+    }, legacy])
+    expect((await tool.execute(input)).isError).toBe(true)
+    expect((await tool.execute({ ...input, expectedRevision: 4, command: {
+      ...command, edits: [{ target: { path: [0] }, style: { gridTemplateColumns: '1.45fr 1fr' } }],
+    } })).structuredContent).toMatchObject({ revision: 4 })
+    const tablet = { target: { anchor: 'hero-columns' }, viewport: 'tablet', style: { gridTemplateColumns: '1fr 1fr', gap: '1rem' } }
+    expect((await tool.execute({ expectedRevision: 4, command: { ...command, edits: [tablet] } })).structuredContent)
+      .toMatchObject({ revision: 5 })
+    expect(state.document.layout[0]).toMatchObject({ design: { children: [{
+      style: { gridTemplateColumns: '1.45fr 1fr', gap: '2rem' },
+      responsive: { tablet: tablet.style },
+    }] } })
+    expect((await tool.execute({ expectedRevision: 5, command: {
+      ...command, edits: [{ ...tablet, style: { color: '#000042' } }],
+    } })).isError).toBe(true)
   })
 })

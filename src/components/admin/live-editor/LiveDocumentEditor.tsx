@@ -22,6 +22,7 @@ import { useUnsteadyAgentTools, type UnsteadyAgentBinding } from './useUnsteadyA
 import { LivePageDesignChat } from './LivePageDesignChat'
 import { usePageDesignChat } from './usePageDesignChat'
 import { captureDesignCanvas } from './designChatCanvas'
+import { stageSitePreview } from './designChatSiteCapture'
 import { useLiveEmailMedia } from './useLiveEmailMedia'
 import { LiveEmailViewport } from './LiveEmailViewport'
 import { readUnsteadyPreview, scrollUnsteadyPreview } from './previewNavigation'
@@ -222,6 +223,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
   const agentBinding: UnsteadyAgentBinding = {
     ...(kind === 'page' ? {
       sections: { save: pageLibrary.save },
+      stageSitePreview: (state, signal) => stageSitePreview(apiURL, state, signal),
       searchMedia: async (mediaKind, query) => {
         const params = new URLSearchParams({ collection: 'media', kind: mediaKind, query })
         const response = await fetch(liveEmailOptionsURL(apiURL, params), { credentials: 'same-origin' })
@@ -468,16 +470,26 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
         {previewURL && <><a href={previewURL || undefined} aria-disabled={!previewURL || saving} target="_blank" rel="noreferrer" aria-label="Open preview in a new tab" title="Open preview in a new tab" onClick={event => {
           event.preventDefault()
           if (!previewURL || saving) return
-          // Open immediately inside the gesture, then load only the saved native draft.
+          // Open immediately inside the gesture so an asynchronous preview can use this tab.
           const preview = window.open('about:blank', '_blank')
           if (preview) preview.opener = null
+          if (kind === 'page') {
+            if (!preview) { setError('Allow pop-ups to open the website preview.'); return }
+            void stageSitePreview(apiURL, agentBinding.getState()).then(({ url }) => {
+              preview.location.href = url
+            }).catch(reason => {
+              preview.close()
+              setError(reason instanceof Error ? reason.message : 'Unable to prepare the website preview.')
+            })
+            return
+          }
           void (async () => {
             if (!await saveForNavigation()) { preview?.close(); return }
             try { await onPreview?.(getCurrent().document); if (preview) preview.location.href = previewURL; else window.location.assign(previewURL) }
             catch (reason) { preview?.close(); setError(reason instanceof Error ? reason.message : 'Unable to prepare the preview.') }
           })()
         }}><ExternalLink size={17} /><span>Preview</span></a>
-        <button type="button" disabled={!previewURL} aria-label={copied ? 'Preview link copied' : 'Copy preview link'} title="Copy preview link" onClick={() => {
+        <button type="button" disabled={!previewURL} aria-label={copied ? 'Preview link copied' : 'Copy preview link'} title={kind === 'page' ? 'Copy saved draft preview link' : 'Copy preview link'} onClick={() => {
           if (!previewURL) return
           void navigator.clipboard.writeText(new URL(previewURL, window.location.href).href).then(() => {
             setCopied(true); announce('Preview link copied.'); window.setTimeout(() => setCopied(false), 2000)

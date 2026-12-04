@@ -6,7 +6,7 @@ import { editorFailure } from '@/lib/live-editor/emailHttp'
 import { getDraftResourceOptions, uploadDraftMedia } from '@/lib/live-editor/emailService'
 import { getEditorPage, loadEditorPage, saveEditorPage, listPageSections, savePageSection } from '@/lib/live-editor/pageService'
 import { allowDesignChatRun, readDesignChatRequest, readDesignChatReset, readDesignToolResult, streamDesignChat } from '@/lib/live-editor/designChatService'
-import { readDesignSitePreview, stageDesignSitePreview } from '@/lib/live-editor/designSitePreview'
+import { readDesignSitePreview, readSitePreviewSnapshot, stageDesignSitePreview } from '@/lib/live-editor/designSitePreview'
 import { designChatScope, designChatStore } from '@/lib/live-editor/designChatStore'
 import { generatePreviewPath } from '@/lib/utilities/generatePreviewPath'
 
@@ -59,9 +59,14 @@ export async function POST(request: Request, { params }: Context) {
   try {
     const { id, action } = await params
     const operation = action?.join('/')
-    if (operation !== 'media' && operation !== 'sections' && operation !== 'design-chat' && operation !== 'design-chat/tool' && operation !== 'design-chat/reset' && operation !== 'design-chat/preview') return new Response(null, { status: 404, headers })
+    const isPreview = operation === 'preview' || operation === 'design-chat/preview'
+    if (!isPreview && operation !== 'media' && operation !== 'sections' && operation !== 'design-chat' && operation !== 'design-chat/tool' && operation !== 'design-chat/reset') return new Response(null, { status: 404, headers })
     const req = await payloadRequest(request)
-    const page = await loadEditorPage(req, id, operation === 'design-chat/preview' ? 1 : 0)
+    const page = await loadEditorPage(req, id, isPreview ? 1 : 0)
+    if (operation === 'preview') {
+      const input = await readSitePreviewSnapshot(request)
+      return Response.json(await stageDesignSitePreview(req, page, input, 'browser'), { headers })
+    }
     if (operation.startsWith('design-chat')) {
       const userId = String(req.user!.id)
       const store = designChatStore(req, designChatScope(userId, relationshipID(page.tenant), String(page.id)))

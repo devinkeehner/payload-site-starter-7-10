@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { UnsteadyAgentBinding } from '@/lib/live-editor/siteTools'
-import { captureDesignSite } from './designChatSiteCapture'
+import { captureDesignSite, stageSitePreview } from './designChatSiteCapture'
 
 const origin = 'https://www.example.test'
 
-function setup() {
+function setup(viewport: 'desktop' | 'tablet' | 'mobile' = 'mobile') {
   const window = new EventTarget()
   const frame = { style: { cssText: '' }, inert: false, setAttribute: vi.fn(), remove: vi.fn(), contentWindow: { postMessage: vi.fn() } }
   let signalStaged!: () => void
@@ -16,7 +16,7 @@ function setup() {
   vi.stubGlobal('document', { createElement: () => frame, body: { appendChild: signalStaged } })
   const binding = { getState: () => ({ revision: 1, document: { layout: [] } }) } as unknown as UnsteadyAgentBinding
   const result = captureDesignSite({
-    apiURL: '/api/test', binding, call: { id: 'call', name: 'capture', arguments: { viewport: 'mobile' } },
+    apiURL: '/api/test', binding, call: { id: 'call', name: 'capture', arguments: { viewport } },
     signal: new AbortController().signal,
   })
   const receive = (data: unknown, site = origin) => {
@@ -54,4 +54,25 @@ it.each([
   deadline.abort()
   await expect(result).rejects.toThrow(error)
   expect(frame.remove).toHaveBeenCalledOnce()
+})
+
+it('captures the same unsaved revision at tablet width', async () => {
+  const { staged, frame, receive, result } = setup('tablet')
+  await staged
+  expect(frame.style.cssText).toContain('width:820px;')
+  receive({ type: 'design-preview-ready' })
+  receive({ type: 'design-preview-result', screenshot: 'data:image/jpeg;base64,abc', info: { revision: 1 } })
+  await expect(result).resolves.toMatchObject({ info: { revision: 1 } })
+})
+
+it('posts the current layout and revision when opening a browser preview', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ url: origin + '/preview' }))
+  vi.stubGlobal('fetch', fetch)
+  const document = { collection: 'pages', title: 'Unsaved title', layout: [{ blockType: 'composableSection' }] }
+  await expect(stageSitePreview('/api/test', { document, revision: 8, schemas: [] }))
+    .resolves.toEqual({ url: origin + '/preview', revision: 8 })
+  expect(fetch).toHaveBeenCalledWith('/api/test/preview', expect.objectContaining({
+    method: 'POST', credentials: 'same-origin',
+    body: JSON.stringify({ layout: document.layout, title: document.title, revision: 8 }),
+  }))
 })

@@ -7,15 +7,16 @@ import { NativeDraftError } from './emailDraft'
 import { relationshipID } from './emailAccess'
 import { prepareEditorPagePatch, type loadEditorPage } from './pageService'
 
-const previewBody = z.object({
-  callId: z.string().uuid(),
+const snapshotBody = z.object({
   revision: z.number().int().nonnegative(),
   title: z.string().max(500).optional(),
   layout: z.array(z.unknown()).max(300),
 }).strict()
 
-export const readDesignSitePreview = (request: Request) => readDesignChatJSON(request, previewBody, 2_000_000)
-type PreviewInput = z.infer<typeof previewBody>
+const chatPreviewBody = snapshotBody.extend({ callId: z.string().uuid() })
+export const readDesignSitePreview = (request: Request) => readDesignChatJSON(request, chatPreviewBody, 2_000_000)
+export const readSitePreviewSnapshot = (request: Request) => readDesignChatJSON(request, snapshotBody, 2_000_000)
+type PreviewInput = z.infer<typeof snapshotBody>
 
 type PreviewSnapshot = {
   _id: string
@@ -44,7 +45,7 @@ export function designPreviewFrontend(editorOrigin: string) {
 }
 
 export async function stageDesignSitePreview(
-  req: PayloadRequest, page: Awaited<ReturnType<typeof loadEditorPage>>, input: PreviewInput,
+  req: PayloadRequest, page: Awaited<ReturnType<typeof loadEditorPage>>, input: PreviewInput, mode: 'capture' | 'browser' = 'capture',
 ) {
   // The staging route has already matched the browser Origin to the incoming CMS request.
   const editorOrigin = new URL(req.headers.get('origin') || getServerSideURL()).origin
@@ -84,6 +85,7 @@ export async function stageDesignSitePreview(
     page: { id: String(page.id), title: typeof patch.title === 'string' ? patch.title : page.title, slug: page.slug || '', hero: page.hero, layout: patch.layout, _status: 'draft' },
   })
   url.searchParams.set('ticket', ticket)
+  if (mode === 'browser') url.searchParams.set('mode', 'browser')
   return { url: url.href }
 }
 

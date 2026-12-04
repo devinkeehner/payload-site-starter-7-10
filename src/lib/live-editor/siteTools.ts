@@ -1,6 +1,7 @@
 import { collectSectionSchemas, PAGE_SECTION, type SectionTemplate } from '@/lib/live-editor/pageSections'
 import { findBlock } from '@/lib/live-editor/document'
 import { applyEditorCommand, readEditorCatalog, readEditorSnapshot, type EditorAgentState, type EditorCommandResult } from '@/lib/live-editor/agent'
+import { MAX_DESIGN_MARKUP } from '@/lib/live-editor/designMarkup'
 import type { PreviewScrollTarget, readUnsteadyPreview } from '@/components/admin/live-editor/previewNavigation'
 
 export type UnsteadyAgentBinding = {
@@ -8,6 +9,7 @@ export type UnsteadyAgentBinding = {
   /** Apply through the editor's normal undo history and synchronously update its state ref. */
   commit: (result: EditorCommandResult) => void
   searchMedia?: (kind: 'image' | 'video' | 'document', query: string) => Promise<unknown>
+  stageSitePreview?: (state: EditorAgentState, signal?: AbortSignal) => Promise<{ url: string; revision: number }>
   sections?: { save: (name: string, section: SectionTemplate['section']) => Promise<SectionTemplate> }
   undo?: () => void
   redo?: () => void
@@ -58,6 +60,31 @@ const reorderDesignSchema = inputSchema({
   parentPath: { type: 'array', maxItems: 7, items: designIndex, description: 'Zero-based indexes through layout children to the parent. An empty array selects the design root.' },
   from: designIndex, to: { ...designIndex, description: 'Final zero-based index inside the same parent.' },
 }, ['type', 'blockId', 'parentPath', 'from', 'to'])
+export const designBrandGuidance = 'Use the current site’s established reds and blues with its existing neutral backgrounds and text colors. For CT House GOP, use Work Sans, brand navy (#000042), brand red (#A71E22), and existing neutrals such as slate and white. Choose off-brand colors only when the user explicitly asks for them.'
+
+const designTargetName = { type: 'string', minLength: 1, maxLength: 80 }
+const editDesignStylesSchema = inputSchema({
+  type: { const: 'edit_design_styles' },
+  blockId: idSchema,
+  edits: {
+    type: 'array', minItems: 1, maxItems: 16,
+    items: inputSchema({
+      target: {
+        description: 'Use a layout field label (e.g. {"field":"video"}) or an existing anchor name. Use a path of child indexes for unnamed containers, with [] selecting the root.',
+        oneOf: [
+          inputSchema({ field: designTargetName }, ['field']),
+          inputSchema({ anchor: designTargetName }, ['anchor']),
+          inputSchema({ path: { type: 'array', maxItems: 7, items: designIndex } }, ['path']),
+        ],
+      },
+      viewport: { type: 'string', enum: ['mobile', 'tablet'], description: 'Optional size-specific override. Supported styles: gridTemplateColumns, gap, padding, width, maxWidth, alignItems, textAlign. Omit for base styles.' },
+      style: {
+        type: 'object', minProperties: 1, additionalProperties: { type: 'string', minLength: 1, maxLength: 120 },
+        description: 'Supported camelCase design styles to merge into this node, e.g. {"maxWidth":"26rem"}.',
+      },
+    }, ['target', 'style']),
+  },
+}, ['type', 'blockId', 'edits'])
 
 /** No browser globals: usable directly by a future in-editor assistant. */
 export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime?: AbortSignal): UnsteadySiteTool[] {
@@ -68,10 +95,11 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     if (state.revision < minimumRevision) throw new Error('The previous draft change is still updating. Read the document again shortly.')
     return state
   }
-  const execute = (fn: (input: unknown) => unknown) => async (input: unknown, options?: { signal?: AbortSignal }): Promise<ToolResult> => {
+  const execute = (fn: (input: unknown, signal?: AbortSignal) => unknown) => async (input: unknown, options?: { signal?: AbortSignal }): Promise<ToolResult> => {
     try {
       if (lifetime?.aborted || options?.signal?.aborted) throw new Error('This editor tool session is no longer active.')
-      return output(await fn(input))
+      const signals = [lifetime, options?.signal].filter((signal): signal is AbortSignal => Boolean(signal))
+      return output(await fn(input, signals.length ? AbortSignal.any(signals) : undefined))
     } catch (cause) { return output({ error: cause instanceof Error ? cause.message : 'The editor command failed.' }, true) }
   }
   const tools: UnsteadySiteTool[] = [
@@ -99,8 +127,8 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     },
     {
       name: 'live_editor_edit_draft', title: 'Edit the local layout draft',
-      description: 'Make one reversible change in the open editor using its normal document operations and undo history. Requires the latest expectedRevision. Schema, IDs, list limits and supported rich-text storage are validated. Does not save, publish, navigate, upload, or send data. Read the draft afterward to inspect the result.' + (isPage ? ' Use reorder_design to move a card or field to a new position in its existing parent. Use move_block for ordinary blocks and whole sections.' : ''),
-      inputSchema: inputSchema({ expectedRevision: revisionSchema, command: isPage ? { oneOf: [...commandSchema.oneOf, reorderDesignSchema] } : commandSchema }, ['expectedRevision', 'command']),
+      description: 'Make one reversible change in the open editor using its normal document operations and undo history. Requires the latest expectedRevision. Schema, IDs, list limits and supported rich-text storage are validated. Does not save, publish, navigate, upload, or send data. Read the draft afterward to inspect the result.' + (isPage ? ' Use edit_design_styles to change widths, spacing, or other styles on named layout nodes. Read the section by blockId to find its field labels and anchors. Use reorder_design to move a card or field within its parent. Use move_block for ordinary blocks and whole sections. ' + designBrandGuidance : ''),
+      inputSchema: inputSchema({ expectedRevision: revisionSchema, command: isPage ? { oneOf: [...commandSchema.oneOf, reorderDesignSchema, editDesignStylesSchema] } : commandSchema }, ['expectedRevision', 'command']),
       annotations: { readOnlyHint: false, untrustedContentHint: true, consequentialHint: false },
       execute: execute(value => {
         const input = inputObject(value, ['expectedRevision', 'command'])
@@ -113,6 +141,20 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     },
   ]
   if (isPage) {
+    const stagePreview = binding.stageSitePreview
+    if (stagePreview) tools.push({
+      name: 'live_editor_stage_site_preview', title: 'Get a website preview of the unsaved draft',
+      description: 'Stage the open draft in its real website template, with navigation, fonts, forms, and media. Open the returned one-time URL immediately in a browser. Review the resulting page at desktop, tablet, and phone widths by resizing the same tab. The link expires after one minute. Call again if a reload or a newer draft is needed. Does not save or publish.',
+      inputSchema: inputSchema({}),
+      annotations: { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false },
+      execute: execute(async (value, signal) => {
+        inputObject(value, [])
+        const state = stateNow()
+        const preview = await stagePreview(state, signal)
+        if (stateNow().revision !== state.revision) throw new Error('The draft changed during preview staging. Request a fresh preview.')
+        return preview
+      }),
+    })
     tools.push({
       name: 'live_editor_read_section_elements', title: 'Read page section and element schemas',
       description: 'Read the allowed children, fields, and options for composing a page section. Pass a blockType for one exact schema. The summary includes the allowed nesting structure.',
@@ -144,13 +186,16 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     })
     tools.push({
       name: 'live_editor_design_section', title: 'Design a section and its editable fields',
-      description: 'Create a custom section as one local undo step. Send title, layout and fields. Layout nodes are {tag?,style?,children} or {field,style?}. Set anchor on a destination node (for example "signup") and use the corresponding #signup link to jump there. Use div, header, aside, section or footer and supported camelCase CSS. Bind every unique {field} to a {name,element} with a native leaf blockType and its editable values. Use sectionIcon for icons. Read its schema for supported symbols, sizes and colors. Use sectionImage with a library image ID and sectionVideo with a library file ID or YouTube URL. Put the contents of each card in its own container so editors can reorder it as a group. Grids stack on narrow screens in tree order. Match the tenant’s typography, color and spacing. For CT House GOP, start with Work Sans, navy headings, slate body copy and restrained red accents. Choose the background width separately from the content width. Use aligned gutters, cap reading and media widths, and consider a centered inner wrapper around 68rem for editorial bands. After authorized draft edits, use the editor’s site Preview at desktop and phone widths. Check heading wraps, reading width, media scale and space beneath the real navigation. This tool changes the local draft only.',
+      description: 'Create an editable section as one local undo step. Send title plus markup, or title plus layout and fields. For markup, use one closed div, header, aside, section or footer with nested containers and native field tags. Example: <section style="display: grid; grid-template-columns: 1.45fr 1fr"><wg-heading ref="title">Budget overview</wg-heading><wg-video ref="video" youtube-url="https://youtu.be/123456789ab" style="max-width: 26rem" /></section>. Each wg-* tag needs a unique ref within the section. Use wg-heading (level optional), wg-text, wg-link and wg-button (href), wg-image (image ID, optional caption), wg-video (youtube-url or file ID, optional caption), wg-icon (symbol, size, color), or wg-form (form ID). Quote attributes and close all tags. Use id for jump links, style for CSS declarations, and style-mobile or style-tablet for responsive overrides. For JSON, layout nodes are {tag?,style?,responsive?,children} or {field,style?,responsive?}; bind each field to {name,element} with a native leaf blockType. Use camelCase JSON styles and anchor for jump links. Responsive styles support grid template columns, gap, padding, width, max width, align items and text align. Phone grids stack by default, and tablet uses base styles unless overridden. Group each card in its own container. ' + designBrandGuidance + ' Use aligned gutters and cap reading and media widths. Review the unsaved website preview at desktop, tablet and phone widths. This tool changes the local draft only.',
       inputSchema: inputSchema({
         expectedRevision: revisionSchema, beforeId: idSchema,
-        section: inputSchema({
-          title: { type: 'string' }, layout: { type: 'object' },
-          fields: { type: 'array', maxItems: 16, items: inputSchema({ name: { type: 'string' }, element: { type: 'object' } }, ['name', 'element']) },
-        }, ['title', 'layout', 'fields']),
+        section: { oneOf: [
+          inputSchema({ title: { type: 'string' }, markup: { type: 'string', minLength: 1, maxLength: MAX_DESIGN_MARKUP } }, ['title', 'markup']),
+          inputSchema({
+            title: { type: 'string' }, layout: { type: 'object' },
+            fields: { type: 'array', maxItems: 16, items: inputSchema({ name: { type: 'string' }, element: { type: 'object' } }, ['name', 'element']) },
+          }, ['title', 'layout', 'fields']),
+        ] },
       }, ['expectedRevision', 'section']),
       annotations: { readOnlyHint: false, untrustedContentHint: true, consequentialHint: false },
       execute: execute(value => {

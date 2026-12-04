@@ -42,9 +42,31 @@
 
 .designNode { min-width: 0; }
 .designNode[id] { scroll-margin-top: 6rem; }
-.designGrid { grid-template-columns: minmax(0, 1fr); }
+.designGrid { --design-mobile-gridTemplateColumns: initial; --design-tablet-gridTemplateColumns: initial; --design-columns: initial; grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 36rem) {
   .designGrid { grid-template-columns: var(--design-columns, minmax(0, 1fr)); }
+}
+@container (width < 36rem) {
+  .designNode[data-design-responsive] {
+    --design-active-gap: var(--design-mobile-gap);
+    --design-active-padding: var(--design-mobile-padding);
+    --design-active-width: var(--design-mobile-width);
+    --design-active-maxWidth: var(--design-mobile-maxWidth);
+    --design-active-alignItems: var(--design-mobile-alignItems);
+    --design-active-textAlign: var(--design-mobile-textAlign);
+  }
+  .designGrid[data-design-responsive] { grid-template-columns: var(--design-mobile-gridTemplateColumns, minmax(0, 1fr)); }
+}
+@container (36rem <= width < 64rem) {
+  .designNode[data-design-responsive] {
+    --design-active-gap: var(--design-tablet-gap);
+    --design-active-padding: var(--design-tablet-padding);
+    --design-active-width: var(--design-tablet-width);
+    --design-active-maxWidth: var(--design-tablet-maxWidth);
+    --design-active-alignItems: var(--design-tablet-alignItems);
+    --design-active-textAlign: var(--design-tablet-textAlign);
+  }
+  .designGrid[data-design-responsive] { grid-template-columns: var(--design-tablet-gridTemplateColumns, var(--design-columns, minmax(0, 1fr))); }
 }
 .designNode[style*="font-size"] :is(.heading, .copy, .stat strong) { font-size: inherit; }
 .designNode[style*="font-weight"] :is(.heading, .stat strong) { font-weight: inherit; }

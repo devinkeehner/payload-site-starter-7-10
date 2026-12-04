@@ -1,5 +1,18 @@
+import type { EditorAgentState } from '@/lib/live-editor/agent'
 import type { UnsteadyAgentBinding } from '@/lib/live-editor/siteTools'
 import { MAX_CHAT_IMAGE, type DesignToolCall } from '@/lib/live-editor/designChatProtocol'
+
+export async function stageSitePreview(apiURL: string, { revision, document: draft }: EditorAgentState, signal?: AbortSignal, callId?: string) {
+  const timeout = AbortSignal.timeout(12_000)
+  const response = await fetch(`${apiURL}/${callId ? 'design-chat/preview' : 'preview'}`, {
+    method: 'POST', credentials: 'same-origin', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ callId, layout: draft.layout ?? [], title: typeof draft.title === 'string' ? draft.title : undefined, revision }),
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || typeof result?.url !== 'string') throw new Error(result?.error || 'The website preview could not start.')
+  return { url: result.url as string, revision }
+}
 
 export async function captureDesignSite({ apiURL, binding, call, signal }: {
   apiURL: string
@@ -7,18 +20,11 @@ export async function captureDesignSite({ apiURL, binding, call, signal }: {
   call: DesignToolCall
   signal: AbortSignal
 }): Promise<{ screenshot: string; info: unknown }> {
-  const { revision, document: draft } = binding.getState()
   const args = call.arguments as { viewport?: unknown; heading?: unknown; position?: unknown } | null
-  const mobile = args?.viewport === 'mobile'
-  const response = await fetch(`${apiURL}/design-chat/preview`, {
-    method: 'POST', credentials: 'same-origin', signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ callId: call.id, layout: draft.layout ?? [], title: typeof draft.title === 'string' ? draft.title : undefined, revision }),
-  })
-  const result = await response.json().catch(() => null)
-  if (!response.ok || typeof result?.url !== 'string') throw new Error(result?.error || 'The website preview could not start.')
+  const width = args?.viewport === 'mobile' ? 390 : args?.viewport === 'tablet' ? 820 : 1440
+  const { url: href, revision } = await stageSitePreview(apiURL, binding.getState(), signal, call.id)
   signal.throwIfAborted()
-  const url = new URL(result.url)
+  const url = new URL(href)
   const frame = document.createElement('iframe')
   frame.title = 'Design assistant website preview'
   frame.setAttribute('aria-hidden', 'true')
@@ -27,7 +33,7 @@ export async function captureDesignSite({ apiURL, binding, call, signal }: {
   frame.tabIndex = -1
   frame.referrerPolicy = 'no-referrer'
   // Chromium pauses animation frames in offscreen cross-origin frames. The preview's JPEG renderer needs one to finish.
-  frame.style.cssText = `position:fixed;left:0;top:0;width:${mobile ? 390 : 1440}px;height:900px;border:0;opacity:0;z-index:-1;pointer-events:none;`
+  frame.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:900px;border:0;opacity:0;z-index:-1;pointer-events:none;`
   const captureSignal = AbortSignal.any([signal, AbortSignal.timeout(24_000)])
   try {
     const preview = await new Promise<{ screenshot: string; info: unknown }>((resolve, reject) => {

@@ -87,6 +87,23 @@ describe('page design chat route', () => {
     expect(stagePreview).toHaveBeenCalledWith(req, page, input)
   })
 
+  it('stages a browser preview from the open draft without a design chat call or a save', async () => {
+    const input = { revision: 8, title: 'Unsaved title', layout: [{ blockType: 'composableSection' }] }
+    const action = 'preview'
+    expect((await POST(request(action, input, 'https://other.example.test'), context(action))).status).toBe(403)
+    createRequest.mockResolvedValue(req)
+    loadPage.mockRejectedValueOnce(new LiveEditorAccessError('This page is outside your assigned sites.', 403))
+    expect((await POST(request(action, input), context(action))).status).toBe(403)
+    expect(stagePreview).not.toHaveBeenCalled()
+    loadPage.mockResolvedValue(page)
+    stagePreview.mockResolvedValue({ url: 'https://site.example.test/preview' })
+    const response = await POST(request(action, input), context(action))
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(await response.json()).toEqual({ url: 'https://site.example.test/preview' })
+    expect(stagePreview).toHaveBeenCalledWith(req, page, input, 'browser')
+    expect(getStore).not.toHaveBeenCalled()
+  })
+
   it('redeems each unexpired preview ticket only once without exposing the ticket digest', async () => {
     const token = 'a'.repeat(43)
     const snapshot = { _id: 'internal-digest', expiresAt: new Date(Date.now() + 10_000),

@@ -2,8 +2,9 @@ import type { PuckBlockSchema } from '@/lib/puck/types'
 import { buildUnsteadyDefaults } from './catalog'
 import { getBlock, updateBlock, type BlockRecord, type Id, type PageDocument } from './document'
 import { createLexicalValueFromText } from './lexical'
-import { parseDesignLayout, type DesignNode } from '@/components/blocks/composable-section/DesignedSection'
+import { parseDesignLayout, parseDesignStyle, parseResponsiveDesignStyle, type DesignNode } from '@/components/blocks/composable-section/DesignedSection'
 import { sectionYouTubeEmbed } from '@/components/blocks/composable-section/media'
+import { compileDesignMarkup } from './designMarkup'
 
 export const PAGE_SECTION = 'composableSection'
 export type SectionTemplate = { id: string; name: string; section: BlockRecord }
@@ -43,6 +44,62 @@ export function collectSectionSchemas(schemas: readonly PuckBlockSchema[]): Puck
 const record = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value)
     && [Object.prototype, null].includes(Object.getPrototypeOf(value)))
+
+function findStyleTarget(node: DesignNode, key: 'field' | 'anchor', name: string): DesignNode | undefined {
+  if (node[key] === name) return node
+  for (const child of node.children ?? []) {
+    const match = findStyleTarget(child, key, name)
+    if (match) return match
+  }
+}
+
+function resolveStyleTarget(design: DesignNode, target: unknown): DesignNode {
+  if (!record(target) || Object.keys(target).length !== 1) throw new Error('Choose one target by field, anchor, or path.')
+  if (Array.isArray(target.path) && target.path.length <= 7 &&
+      target.path.every(index => Number.isInteger(index) && index >= 0)) {
+    let node: DesignNode | undefined = design
+    for (const index of target.path) node = node?.children?.[index]
+    if (node) return node
+  } else {
+    const key = Object.hasOwn(target, 'field') ? 'field' : 'anchor'
+    const name = target[key]
+    if (typeof name !== 'string' || !name.trim() || name.length > 80) {
+      throw new Error('Choose a field name, an anchor name, or a path of child indexes.')
+    }
+    const node = findStyleTarget(design, key, name)
+    if (node) return node
+  }
+  throw new Error('The design target no longer exists. Read the section and choose a current target.')
+}
+
+export function editDesignStyles(page: PageDocument, sectionId: Id, edits: unknown, schemas: readonly PuckBlockSchema[]) {
+  if (page.collection !== 'pages') throw new Error('Open a page layout to edit design styles.')
+  const section = getBlock(page, sectionId, { schemas })
+  if (section.blockType !== PAGE_SECTION || section.design == null) throw new Error('Choose a designed section.')
+  if (!Array.isArray(edits) || edits.length < 1 || edits.length > 16) throw new Error('Provide between 1 and 16 style edits.')
+  const design = parseDesignLayout(section.design)
+  let changed = false
+  for (const edit of edits) {
+    if (!record(edit) || Object.keys(edit).some(key => !['target', 'style', 'viewport'].includes(key)) ||
+        !Object.hasOwn(edit, 'target') || !Object.hasOwn(edit, 'style')) {
+      throw new Error('Each style edit needs a target and a style object.')
+    }
+    const viewport = edit.viewport
+    if (viewport !== undefined && viewport !== 'mobile' && viewport !== 'tablet') throw new Error('Choose mobile or tablet, or omit viewport to edit base styles.')
+    const node = resolveStyleTarget(design, edit.target)
+    const style = viewport ? parseResponsiveDesignStyle(edit.style) : parseDesignStyle(edit.style)
+    const previous = viewport ? node.responsive?.[viewport] : node.style
+    const entries = Object.entries(style)
+    if (!entries.length) throw new Error('Provide at least one style property.')
+    if (entries.some(([key, value]) => previous?.[key as keyof typeof style] !== value)) {
+      const next = { ...previous, ...style }
+      if (viewport) node.responsive = { ...node.responsive, [viewport]: next }
+      else node.style = next
+      changed = true
+    }
+  }
+  return changed ? updateBlock(page, sectionId, { design }, { schemas }) : { document: page, selectedId: sectionId }
+}
 
 /** Convert agent-authored data to the same native Payload blocks the canvas edits. */
 export function buildPageSection(input: unknown, schemas: readonly PuckBlockSchema[]): BlockRecord {
@@ -84,6 +141,12 @@ export function buildPageSection(input: unknown, schemas: readonly PuckBlockSche
 }
 
 export function buildDesignedSection(input: unknown, schemas: readonly PuckBlockSchema[]): BlockRecord {
+  if (record(input) && Object.hasOwn(input, 'markup')) {
+    if (Object.keys(input).some(key => key !== 'title' && key !== 'markup')) {
+      throw new Error('Send either markup or layout and fields.')
+    }
+    input = { title: input.title, ...compileDesignMarkup(input.markup) }
+  }
   if (!record(input) || Object.keys(input).some(key => !['title', 'layout', 'fields'].includes(key)) ||
       typeof input.title !== 'string' || !input.title.trim() || !Array.isArray(input.fields)) {
     throw new Error('Provide a section title, a layout tree and a list of editable fields.')
