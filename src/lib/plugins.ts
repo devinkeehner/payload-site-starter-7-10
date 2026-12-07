@@ -5,7 +5,8 @@ import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
 import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
 import { searchPlugin } from '@payloadcms/plugin-search'
-import { Plugin, type Field, type Where } from 'payload'
+import { Plugin, type Field } from 'payload'
+import { enforceSubmissionCooldown } from '@/lib/forms/submissionCooldown'
 import { revalidateRedirects } from '@/lib/hooks/revalidateRedirects'
 import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
 import { searchFields } from '@/lib/search/fieldOverrides'
@@ -1593,7 +1594,7 @@ export const plugins: Plugin[] = [
       },
       hooks: {
         beforeChange: [
-          async ({ data, req }) => {
+          async ({ data, operation, req }) => {
             const TURNSTILE_TOKEN_FIELD_NAME = 'turnstileToken'
             const secretKey = process.env.TURNSTILE_SECRET_KEY
 
@@ -1648,91 +1649,6 @@ export const plugins: Plugin[] = [
               return ''
             })()
 
-            const emailDomain = submitterEmail.split('@')[1] || ''
-            const exemptIPs = (process.env.FORM_SUBMISSION_COOLDOWN_EXEMPT_IPS || '')
-              .split(',')
-              .map((value) => value.trim())
-              .filter(Boolean)
-            const exemptDomains = (process.env.FORM_SUBMISSION_COOLDOWN_EXEMPT_EMAIL_DOMAINS || '')
-              .split(',')
-              .map((value) => value.trim().toLowerCase())
-              .filter(Boolean)
-
-            const isExempt =
-              (submitterIP && exemptIPs.includes(submitterIP)) ||
-              (emailDomain && exemptDomains.includes(emailDomain.toLowerCase()))
-
-            if (!isExempt && (submitterIP || submitterEmail)) {
-              const COOLDOWN_THRESHOLD = 3
-              const BASE_COOLDOWN_MINUTES = 15
-              const EXTRA_COOLDOWN_MINUTES = 30
-              const lookbackMs = 1000 * 60 * 60 * 24
-              const now = Date.now()
-              const cutoffIso = new Date(now - lookbackMs).toISOString()
-
-              const matchOr: Where[] = []
-              if (submitterIP) matchOr.push({ submitterIP: { equals: submitterIP } })
-              if (submitterEmail) matchOr.push({ submitterEmail: { equals: submitterEmail } })
-
-              const andFilters: Where[] = [{ createdAt: { greater_than: cutoffIso } }]
-              if (matchOr.length) {
-                andFilters.push({ or: matchOr })
-              }
-
-              const recent = await req.payload.find({
-                collection: 'form-submissions',
-                where: { and: andFilters },
-                limit: 200,
-                depth: 0,
-                overrideAccess: true,
-                sort: 'createdAt',
-              })
-
-              const timestamps = (recent?.docs || [])
-                .map((doc: { createdAt?: string }) => (doc.createdAt ? new Date(doc.createdAt).getTime() : NaN))
-                .filter((value) => Number.isFinite(value))
-                .sort((a, b) => a - b)
-
-              timestamps.push(now)
-
-              let lockoutCount = 0
-              let lastLockoutAt: number | null = null
-              let windowStart: number | null = null
-              let windowCount = 0
-              const windowMs = BASE_COOLDOWN_MINUTES * 60 * 1000
-
-              for (const timestamp of timestamps) {
-                if (windowStart === null) {
-                  windowStart = timestamp
-                  windowCount = 1
-                  continue
-                }
-
-                if (timestamp - windowStart <= windowMs) {
-                  windowCount += 1
-                } else {
-                  windowStart = timestamp
-                  windowCount = 1
-                }
-
-                if (windowCount >= COOLDOWN_THRESHOLD) {
-                  lockoutCount += 1
-                  lastLockoutAt = timestamp
-                  windowStart = timestamp
-                  windowCount = 0
-                }
-              }
-
-              if (lastLockoutAt !== null && lockoutCount > 0) {
-                const lockoutMinutes = BASE_COOLDOWN_MINUTES + (lockoutCount - 1) * EXTRA_COOLDOWN_MINUTES
-                const unlockAt = lastLockoutAt + lockoutMinutes * 60 * 1000
-                if (now < unlockAt) {
-                  throw new Error(
-                    `Too many submissions. Please wait ${lockoutMinutes} minutes before trying again.`,
-                  )
-                }
-              }
-            }
             const tokenEntryIndex = submissionData.findIndex((entry: any) => entry?.field === TURNSTILE_TOKEN_FIELD_NAME)
             const tokenEntry = tokenEntryIndex >= 0 ? submissionData[tokenEntryIndex] : null
             const tokenFromData = typeof tokenEntry?.value === 'string' ? tokenEntry.value : ''
@@ -1747,46 +1663,32 @@ export const plugins: Plugin[] = [
             })()
             const token = tokenFromData || tokenFromHeader
 
-            if (!turnstileEnabled) {
-              if (tokenEntryIndex >= 0) {
-                submissionData.splice(tokenEntryIndex, 1)
+            if (turnstileEnabled) {
+              if (!secretKey) {
+                throw new Error('Verification service not configured. Please try again later.')
               }
 
-              return {
-                ...data,
-                submissionData,
-                submitterIP: submitterIP || undefined,
-                submitterEmail: submitterEmail || undefined,
-                submitterUserAgent: submitterUserAgent || undefined,
-                submitterBrowser: submitterBrowser || undefined,
-                submitterDevice: submitterDevice || undefined,
-                submitterOS: submitterOS || undefined,
-                iContactSyncStatus: iContactEnabled ? 'pending' : 'skipped',
-                iContactSyncError: undefined,
-                iContactSyncedAt: undefined,
+              if (!token) {
+                throw new Error('Please complete the verification challenge before submitting.')
+              }
+
+              const turnstileResponse = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                  secret: secretKey,
+                  response: token,
+                }),
+              })
+
+              const turnstileResult = (await turnstileResponse.json()) as { success?: boolean }
+              if (!turnstileResult.success) {
+                throw new Error('Verification failed. Please retry the challenge.')
               }
             }
 
-            if (!secretKey) {
-              throw new Error('Verification service not configured. Please try again later.')
-            }
-
-            if (!token) {
-              throw new Error('Please complete the verification challenge before submitting.')
-            }
-
-            const turnstileResponse = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: new URLSearchParams({
-                secret: secretKey,
-                response: token,
-              }),
-            })
-
-            const turnstileResult = (await turnstileResponse.json()) as { success?: boolean }
-            if (!turnstileResult.success) {
-              throw new Error('Verification failed. Please retry the challenge.')
+            if (operation === 'create') {
+              await enforceSubmissionCooldown(req, { submitterIP, submitterEmail })
             }
 
             if (tokenEntryIndex >= 0) {
