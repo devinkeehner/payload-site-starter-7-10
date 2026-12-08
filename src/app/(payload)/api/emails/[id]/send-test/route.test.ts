@@ -10,6 +10,7 @@ const fixtures = vi.hoisted(() => ({
   prepareIContactTestEmail: vi.fn(),
   sendIContactTestEmail: vi.fn(),
   sendAutomation: vi.fn(),
+  verifyAutomation: vi.fn(),
   advanceRun: vi.fn(),
   beginRun: vi.fn(),
   releaseRun: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@/lib/email/iContactEmail', () => ({
 vi.mock('@/lib/email/iContactAutomationTest', () => ({
   getIContactAutomationTestTarget: () => ({ listId: '456', messageId: '789', recipientEmail: 'pilot@example.com' }),
   sendIContactAutomationTestEmail: fixtures.sendAutomation,
+  verifyIContactAutomationMessage: fixtures.verifyAutomation,
 }))
 vi.mock('@/lib/email/iContactAutomationPilotRun', () => ({
   advanceAutomationPilotRun: fixtures.advanceRun,
@@ -105,6 +107,25 @@ describe('automation pilot send route', () => {
     expect(fixtures.beginRun).not.toHaveBeenCalled()
     expect(fixtures.sendAutomation).not.toHaveBeenCalled()
     expect(fixtures.updateEmailIfStatus).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [false, 200],
+    [true, 500],
+  ])('releases the verify-only run without allowing a send (update rejected: %s)', async (rejectUpdate, status) => {
+    if (rejectUpdate) fixtures.verifyAutomation.mockRejectedValueOnce(new Error('Bad Request Syntax'))
+    const response = await submit({ automationPilot: true, dryRun: true, expectedRevision: 'fixture' })
+    expect(response.status).toBe(status)
+    if (rejectUpdate) expect(await response.text()).toContain('Bad Request Syntax')
+    else await expect(response.json()).resolves.toMatchObject({ status: 'verified' })
+    expect(fixtures.verifyAutomation).toHaveBeenCalledWith(expect.objectContaining({
+      recipientEmail: 'pilot@example.com',
+      subject: run.subject,
+    }))
+    expect(fixtures.releaseRun).toHaveBeenCalledOnce()
+    expect(fixtures.advanceRun).not.toHaveBeenCalled()
+    expect(fixtures.sendAutomation).not.toHaveBeenCalled()
+    expect(fixtures.sendIContactTestEmail).not.toHaveBeenCalled()
   })
 
   it('confirms receipt after the campaign content changes without touching send approval', async () => {

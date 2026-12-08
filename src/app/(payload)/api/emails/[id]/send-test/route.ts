@@ -7,6 +7,7 @@ import { prepareEmailLayoutForRender } from '@/lib/email/footerContext'
 import {
   getIContactAutomationTestTarget,
   sendIContactAutomationTestEmail,
+  verifyIContactAutomationMessage,
 } from '@/lib/email/iContactAutomationTest'
 import {
   advanceAutomationPilotRun,
@@ -246,7 +247,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       isAutomationPilot = true
       throw Object.assign(new Error('Use Send Automation Test for the configured pilot inbox.'), { status: 409 })
     }
-    if (isAutomationPilot && isDryRun) throw new Error('Submit an automation test without dry-run mode.')
     const subject = getRequiredString(email.subject, 'Subject')
     const preheader = typeof email.preheader === 'string' ? email.preheader : ''
     const senderSettings = await getTenantEmailSenderSettings({
@@ -254,7 +254,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       payload,
       req: payloadReq,
     })
-    if (isDryRun) {
+    if (isDryRun && !isAutomationPilot) {
       const preparation = await prepareIContactTestEmail({
         blockedListId: automationTarget?.listId,
         clientFolderId,
@@ -309,24 +309,31 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (isAutomationPilot && automationTarget) {
       const run = await beginAutomationPilotRun({ emailId: id, folderId: clientFolderId, payload, subject })
       let triggerStarted = false
+      const testMessage = {
+        clientFolderId,
+        expectedCampaignId: senderSettings.iContactCampaignId,
+        html,
+        preheader,
+        recipientEmail,
+        subject: run.subject,
+        target: automationTarget,
+        text,
+      }
 
       try {
-        await sendIContactAutomationTestEmail({
-          beforeTrigger: async () => {
-            await updateEmailIfStatus({ allowedStatuses: ['draft', 'failed'], data: {}, emailId: id, payload })
-            await advanceAutomationPilotRun(payload, run, 'preparing', 'triggering')
-            triggerStarted = true
-          },
-          clientFolderId,
-          expectedCampaignId: senderSettings.iContactCampaignId,
-          html,
-          preheader,
-          recipientEmail,
-          subject: run.subject,
-          target: automationTarget,
-          text,
-        })
-        await advanceAutomationPilotRun(payload, run, 'triggering', 'triggered')
+        if (isDryRun) {
+          await verifyIContactAutomationMessage(testMessage)
+        } else {
+          await sendIContactAutomationTestEmail({
+            ...testMessage,
+            beforeTrigger: async () => {
+              await updateEmailIfStatus({ allowedStatuses: ['draft', 'failed'], data: {}, emailId: id, payload })
+              await advanceAutomationPilotRun(payload, run, 'preparing', 'triggering')
+              triggerStarted = true
+            },
+          })
+          await advanceAutomationPilotRun(payload, run, 'triggering', 'triggered')
+        }
       } catch (error) {
         if (triggerStarted) {
           await advanceAutomationPilotRun(payload, run, 'triggering', 'uncertain')
@@ -336,6 +343,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         }
         await releaseUntriggeredAutomationPilotRun(payload, run)
         throw error
+      }
+
+      if (isDryRun) {
+        await releaseUntriggeredAutomationPilotRun(payload, run)
+        return Response.json({
+          message: 'iContact saved and returned the updated automation message. No email was sent.',
+          status: 'verified',
+        })
       }
 
       return Response.json({

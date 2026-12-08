@@ -205,7 +205,7 @@ export function EmailReviewStageViewClient({
     }
   }
 
-  async function submitAutomationPilot(body: { automationPilot: true; expectedRevision: string } | { confirmAutomationRunId: string }) {
+  async function submitAutomationPilot(body: { automationPilot: true; expectedRevision: string; dryRun?: true } | { confirmAutomationRunId: string }) {
     setPilotBusy(true)
     setPilotError(null)
     setMessage(null)
@@ -272,6 +272,8 @@ export function EmailReviewStageViewClient({
   const testMatches = workflow?.test.state === 'current'
   const canContinue = Boolean(testMatches && readiness?.canSend)
   const editingLocked = workflow?.email.readOnly || false
+  const pilotActionDisabled = editingLocked || !currentRevision || invalidLinks.length > 0 ||
+    state === 'sendingTest' || pilotBusy || Boolean(automationPilot?.busy)
 
   return (
     <EmailCampaignShell
@@ -486,16 +488,28 @@ export function EmailReviewStageViewClient({
                       </Button>
                     </>
                   ) : (
-                    <Button
-                      buttonStyle="secondary"
-                      disabled={editingLocked || !currentRevision || invalidLinks.length > 0 || state === 'sendingTest' || pilotBusy || automationPilot.busy}
-                      onClick={() => {
-                        if (currentRevision) void submitAutomationPilot({ automationPilot: true, expectedRevision: currentRevision })
-                      }}
-                      type="button"
-                    >
-                      {automationPilot.busy ? 'Automation Test Pending' : 'Send Automation Test'}
-                    </Button>
+                    <div className="email-stage__actions">
+                      <Button
+                        buttonStyle="secondary"
+                        disabled={pilotActionDisabled}
+                        onClick={() => {
+                          if (currentRevision) void submitAutomationPilot({ automationPilot: true, dryRun: true, expectedRevision: currentRevision })
+                        }}
+                        type="button"
+                      >
+                        Verify Update Without Sending
+                      </Button>
+                      <Button
+                        buttonStyle="secondary"
+                        disabled={pilotActionDisabled}
+                        onClick={() => {
+                          if (currentRevision) void submitAutomationPilot({ automationPilot: true, expectedRevision: currentRevision })
+                        }}
+                        type="button"
+                      >
+                        {automationPilot.busy ? 'Automation Test Pending' : 'Send Automation Test'}
+                      </Button>
+                    </div>
                   )}
                 </>
               ) : null}

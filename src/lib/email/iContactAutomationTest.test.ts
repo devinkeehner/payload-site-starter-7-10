@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getIContactAutomationTestTarget,
   sendIContactAutomationTestEmail,
+  verifyIContactAutomationMessage,
 } from './iContactAutomationTest'
 
 const clientFolderId = '100'
@@ -40,13 +41,17 @@ function mockProvider({
   providerListName = listName,
   persistUpdate = true,
   updateError,
+  collectionUpdateError,
+  collectionMessageId = messageId,
 }: {
   additionalContact?: boolean
   listNotifications?: boolean
   messageName?: string
   providerListName?: string
   persistUpdate?: boolean
-  updateError?: string
+  updateError?: { message: string; status: number }
+  collectionUpdateError?: string
+  collectionMessageId?: string
 } = {}) {
   const events: string[] = []
   let subscriptionStatus = 'normal'
@@ -89,10 +94,25 @@ function mockProvider({
       return Response.json({ message })
     }
     if (path === messagePath && init?.method === 'POST') {
-      if (updateError) return Response.json({ errors: [updateError] }, { status: 400 })
+      if (updateError) return Response.json({ errors: [updateError.message] }, { status: updateError.status })
       const update = JSON.parse(String(init.body)) as Partial<typeof message>
       if (persistUpdate) message = { ...message, ...update }
       return Response.json({ message: { ...message, ...update } })
+    }
+    if (path === `${folderPath}/messages/` && init?.method === 'POST') {
+      if (collectionUpdateError) return Response.json({ errors: [collectionUpdateError] }, { status: 400 })
+      const [update] = JSON.parse(String(init.body)) as Array<{
+        campaignId: number
+        htmlBody: string
+        messageId: number
+        previewText: string
+        subject: string
+        textBody: string
+      }>
+      if (!update) throw new Error('Missing collection message update')
+      const updated = { ...message, ...update, campaignId: String(update.campaignId), messageId: collectionMessageId }
+      if (persistUpdate) message = updated
+      return Response.json({ messages: [updated] })
     }
     throw new Error(`Unexpected fixture request ${path}`)
   })
@@ -131,7 +151,15 @@ describe('iContact automation test email', () => {
 
     const posts = provider.fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
     expect(posts.map(([url, init]) => [new URL(url).pathname, JSON.parse(String(init?.body))])).toEqual([
-      [messagePath, { htmlBody: content.html, messageId, previewText: content.preheader, subject: content.subject, textBody: content.text }],
+      [messagePath, {
+        campaignId,
+        htmlBody: content.html,
+        messageId,
+        messageType: 'normal',
+        previewText: content.preheader,
+        subject: content.subject,
+        textBody: content.text,
+      }],
       [`${folderPath}/subscriptions`, [{ contactId, listId, status: 'unsubscribed' }]],
       [`${folderPath}/subscriptions`, [{ contactId, listId, status: 'normal' }]],
     ])
@@ -180,12 +208,71 @@ describe('iContact automation test email', () => {
     expect(beforeTrigger).not.toHaveBeenCalled()
   })
 
-  it('reports a rejected message update without re-enrolling the recipient', async () => {
-    const provider = mockProvider({ updateError: 'The message cannot be edited.' })
+  it('verifies the saved automation message without posting to the subscription endpoint', async () => {
+    const provider = mockProvider()
+    await expect(verifyIContactAutomationMessage({ ...content, clientFolderId, recipientEmail, target }))
+      .resolves.toBeUndefined()
+    expect(provider.events.filter((event) => event.startsWith('POST '))).toEqual([`POST ${messagePath}`])
+    expect(provider.events.at(-1)).toBe(`GET ${messagePath}`)
+  })
+
+  it('uses the same message ID in the collection update after a single-message 400', async () => {
+    const provider = mockProvider({ updateError: { message: 'Bad Request Syntax', status: 400 } })
+    await expect(sendIContactAutomationTestEmail({ ...content, clientFolderId, recipientEmail, target }))
+      .resolves.toMatchObject({ listId, messageId, recipientCount: 1 })
+    const collectionPost = provider.fetchMock.mock.calls.find(([url, init]) =>
+      new URL(url).pathname === `${folderPath}/messages/` && init?.method === 'POST')
+    expect(JSON.parse(String(collectionPost?.[1]?.body))).toEqual([{
+      campaignId: Number(campaignId),
+      htmlBody: content.html,
+      messageId: Number(messageId),
+      messageType: 'normal',
+      previewText: content.preheader,
+      subject: content.subject,
+      textBody: content.text,
+    }])
+    expect(provider.events.indexOf(`POST ${folderPath}/messages/`)).toBeLessThan(
+      provider.events.lastIndexOf(`GET ${messagePath}`),
+    )
+    expect(provider.events.lastIndexOf(`GET ${messagePath}`)).toBeLessThan(
+      provider.events.indexOf(`POST ${folderPath}/subscriptions`),
+    )
+  })
+
+  it('reports both rejections without re-enrolling the recipient', async () => {
+    const provider = mockProvider({
+      updateError: { message: 'Bad Request Syntax', status: 400 },
+      collectionUpdateError: 'The message cannot be edited.',
+    })
     const beforeTrigger = vi.fn()
     await expect(sendIContactAutomationTestEmail({ ...content, beforeTrigger, clientFolderId, recipientEmail, target }))
-      .rejects.toThrow('Could not update the iContact test message (400). The message cannot be edited.')
+      .rejects.toThrow('Single message: (400) Bad Request Syntax Collection: (400) The message cannot be edited.')
+    expect(provider.events.filter((event) => event.startsWith('POST '))).toEqual([
+      `POST ${messagePath}`,
+      `POST ${folderPath}/messages/`,
+    ])
+    expect(beforeTrigger).not.toHaveBeenCalled()
+  })
+
+  it('does not retry an authorization failure through the collection', async () => {
+    const provider = mockProvider({ updateError: { message: 'Denied', status: 403 } })
+    await expect(sendIContactAutomationTestEmail({ ...content, clientFolderId, recipientEmail, target }))
+      .rejects.toThrow('Could not update the iContact test message (403) Denied')
     expect(provider.events.filter((event) => event.startsWith('POST '))).toEqual([`POST ${messagePath}`])
+  })
+
+  it('does not re-enroll the recipient when the collection returns a different message', async () => {
+    const provider = mockProvider({
+      updateError: { message: 'Bad Request Syntax', status: 400 },
+      collectionMessageId: '401',
+    })
+    const beforeTrigger = vi.fn()
+    await expect(sendIContactAutomationTestEmail({ ...content, beforeTrigger, clientFolderId, recipientEmail, target }))
+      .rejects.toThrow('did not confirm the configured test message')
+    expect(provider.events.filter((event) => event.startsWith('POST '))).toEqual([
+      `POST ${messagePath}`,
+      `POST ${folderPath}/messages/`,
+    ])
     expect(beforeTrigger).not.toHaveBeenCalled()
   })
 })

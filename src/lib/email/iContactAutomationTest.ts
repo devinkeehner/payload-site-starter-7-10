@@ -35,6 +35,13 @@ type TestTargetInput = {
   target: IContactAutomationTestTarget
 }
 
+type TestMessageInput = TestTargetInput & {
+  html: string
+  preheader?: string
+  subject: string
+  text: string
+}
+
 type RecordFields = Record<string, unknown>
 
 function record(value: unknown): RecordFields | undefined {
@@ -87,6 +94,9 @@ async function readTestMessage({
   }
 
   const campaignId = providerId.safeParse(message.campaignId).data
+  if (!campaignId) {
+    throw new Error('iContact did not return a sender property for the test message.')
+  }
   const expectedSender = expectedCampaignId?.trim()
   if ((target.campaignId && campaignId !== target.campaignId) || (expectedSender && campaignId !== expectedSender)) {
     throw new Error('The iContact test message uses a different sender property.')
@@ -109,7 +119,8 @@ async function inspectAutomationTarget(input: TestTargetInput) {
   if (!cfg) throw new Error('iContact API credentials are missing.')
   const accountId = providerId.parse(await resolveIContactAccountId(cfg))
   const folderPath = `/icp/a/${accountId}/c/${folderId}`
-  const messagePath = `${folderPath}/messages/${messageId}`
+  const messagesPath = `${folderPath}/messages`
+  const messagePath = `${messagesPath}/${messageId}`
 
   const listResponse = await iContactFetch(cfg, `${folderPath}/lists/${listId}`, { cache: 'no-store' })
   if (!listResponse.ok) throw new Error(`Could not read the iContact test list (${listResponse.status}).`)
@@ -136,39 +147,56 @@ async function inspectAutomationTarget(input: TestTargetInput) {
     evidence: { clientFolderId, contactId, listId, listName, messageId, recipientEmail },
     listTarget,
     messageReader,
+    messagesPath,
     original,
   }
 }
 
-export async function sendIContactAutomationTestEmail({
-  beforeTrigger,
+function describeUpdateError(response: Awaited<ReturnType<typeof iContactFetch>>) {
+  const detail = getIContactError(record(response.data), response.status).replace(/\s+/g, ' ').slice(0, 300)
+  return `(${response.status}) ${detail}`
+}
+
+async function prepareAutomationMessage({
   html,
   preheader,
   subject,
   text,
   ...targetInput
-}: TestTargetInput & {
-  beforeTrigger?: () => Promise<void>
-  html: string
-  preheader?: string
-  subject: string
-  text: string
-}) {
-  const { evidence, listTarget, messageReader, original } = await inspectAutomationTarget(targetInput)
+}: TestMessageInput) {
+  const { evidence, listTarget, messageReader, messagesPath, original } = await inspectAutomationTarget(targetInput)
   const update = {
+    campaignId: original.campaignId,
     htmlBody: html,
     messageId: evidence.messageId,
+    messageType: 'normal',
     previewText: preheader || '',
     subject,
     textBody: text,
   }
   const response = await iContactFetch(messageReader.cfg, messageReader.messagePath, { method: 'POST', body: update })
-  if (!response.ok) {
-    const detail = getIContactError(record(response.data), response.status).replace(/\s+/g, ' ').slice(0, 300)
-    throw new Error(`Could not update the iContact test message (${response.status}). ${detail}`)
+  if (response.ok) {
+    getResource(response.data, 'message', evidence.messageId, evidence.clientFolderId)
+  } else {
+    const messageId = Number(update.messageId)
+    const campaignId = Number(update.campaignId)
+    if (response.status !== 400 || !Number.isSafeInteger(messageId) || !Number.isSafeInteger(campaignId)) {
+      throw new Error(`Could not update the iContact test message ${describeUpdateError(response)}`)
+    }
+
+    // iContact also documents updates through the collection endpoint when messageId is supplied.
+    const collectionResponse = await iContactFetch(messageReader.cfg, `${messagesPath}/`, {
+      method: 'POST',
+      body: [{ ...update, messageId, campaignId }],
+    })
+    if (!collectionResponse.ok) {
+      throw new Error(`iContact rejected both test message updates. Single message: ${describeUpdateError(response)} Collection: ${describeUpdateError(collectionResponse)}`)
+    }
+    const messages = record(collectionResponse.data)?.messages
+    const updated = Array.isArray(messages) && messages.length === 1 ? messages[0] : undefined
+    getResource({ message: updated }, 'message', evidence.messageId, evidence.clientFolderId)
   }
 
-  getResource(response.data, 'message', evidence.messageId, evidence.clientFolderId)
   const { message, name, campaignId, replyToCampaignId } = await readTestMessage(messageReader)
   if (
     message.subject !== update.subject ||
@@ -182,6 +210,18 @@ export async function sendIContactAutomationTestEmail({
     throw new Error('iContact did not confirm the updated test draft and sender settings.')
   }
 
+  return { evidence, listTarget }
+}
+
+export async function verifyIContactAutomationMessage(input: TestMessageInput) {
+  await prepareAutomationMessage(input)
+}
+
+export async function sendIContactAutomationTestEmail({
+  beforeTrigger,
+  ...input
+}: TestMessageInput & { beforeTrigger?: () => Promise<void> }) {
+  const { evidence, listTarget } = await prepareAutomationMessage(input)
   await triggerIContactTestListSubscription({ ...listTarget, beforeTrigger })
   return { ...evidence, activeRecipientCount: 1 as const, recipientCount: 1 as const }
 }
