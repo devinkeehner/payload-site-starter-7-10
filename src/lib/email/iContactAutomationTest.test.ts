@@ -39,12 +39,14 @@ function mockProvider({
   messageName = 'TEST — Monthly draft',
   providerListName = listName,
   persistUpdate = true,
+  updateError,
 }: {
   additionalContact?: boolean
   listNotifications?: boolean
   messageName?: string
   providerListName?: string
   persistUpdate?: boolean
+  updateError?: string
 } = {}) {
   const events: string[] = []
   let subscriptionStatus = 'normal'
@@ -87,6 +89,7 @@ function mockProvider({
       return Response.json({ message })
     }
     if (path === messagePath && init?.method === 'POST') {
+      if (updateError) return Response.json({ errors: [updateError] }, { status: 400 })
       const update = JSON.parse(String(init.body)) as Partial<typeof message>
       if (persistUpdate) message = { ...message, ...update }
       return Response.json({ message: { ...message, ...update } })
@@ -173,6 +176,15 @@ describe('iContact automation test email', () => {
     const beforeTrigger = vi.fn()
     await expect(sendIContactAutomationTestEmail({ ...content, beforeTrigger, clientFolderId, recipientEmail, target }))
       .rejects.toThrow('did not confirm the updated test draft')
+    expect(provider.events.filter((event) => event.startsWith('POST '))).toEqual([`POST ${messagePath}`])
+    expect(beforeTrigger).not.toHaveBeenCalled()
+  })
+
+  it('reports a rejected message update without re-enrolling the recipient', async () => {
+    const provider = mockProvider({ updateError: 'The message cannot be edited.' })
+    const beforeTrigger = vi.fn()
+    await expect(sendIContactAutomationTestEmail({ ...content, beforeTrigger, clientFolderId, recipientEmail, target }))
+      .rejects.toThrow('Could not update the iContact test message (400). The message cannot be edited.')
     expect(provider.events.filter((event) => event.startsWith('POST '))).toEqual([`POST ${messagePath}`])
     expect(beforeTrigger).not.toHaveBeenCalled()
   })

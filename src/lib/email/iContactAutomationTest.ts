@@ -10,7 +10,7 @@ import {
 } from '@/lib/icontact'
 import type { IContactConfig } from '@/lib/icontact'
 
-import { getIContactTestListName } from './iContactEmail'
+import { getIContactError, getIContactTestListName } from './iContactEmail'
 
 const providerId = z.union([z.string(), z.number().int().positive().safe()])
   .transform((value) => String(value).trim())
@@ -163,7 +163,10 @@ export async function sendIContactAutomationTestEmail({
     textBody: text,
   }
   const response = await iContactFetch(messageReader.cfg, messageReader.messagePath, { method: 'POST', body: update })
-  if (!response.ok) throw new Error(`Could not update the iContact test message (${response.status}).`)
+  if (!response.ok) {
+    const detail = getIContactError(record(response.data), response.status).replace(/\s+/g, ' ').slice(0, 300)
+    throw new Error(`Could not update the iContact test message (${response.status}). ${detail}`)
+  }
 
   getResource(response.data, 'message', evidence.messageId, evidence.clientFolderId)
   const { message, name, campaignId, replyToCampaignId } = await readTestMessage(messageReader)

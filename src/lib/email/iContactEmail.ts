@@ -36,9 +36,18 @@ function isRecord(value: unknown): value is UnknownRecord {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-function getIContactError(data: unknown, status: number): string {
+export function getIContactError(data: unknown, status: number): string {
   if (typeof data === 'string' && data.trim()) return data.trim()
   if (!isRecord(data)) return `iContact request failed with status ${status}.`
+
+  const errors = data.errors
+  if (Array.isArray(errors)) {
+    const message = errors
+      .map((error) => isRecord(error) ? getString(error.error || error.message) : getString(error))
+      .filter(Boolean)
+      .join('; ')
+    if (message) return message
+  }
 
   const warnings = data.warnings
   if (Array.isArray(warnings)) {
