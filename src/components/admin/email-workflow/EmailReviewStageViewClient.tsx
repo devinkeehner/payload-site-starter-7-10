@@ -68,6 +68,8 @@ export function EmailReviewStageViewClient({
   const [preview, setPreview] = useState<EmailPreview | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewLoading, setPreviewLoading] = useState(true)
+  const [sendingPreview, setSendingPreview] = useState(false)
+  const [previewSendResult, setPreviewSendResult] = useState<{ message: string; error?: boolean } | null>(null)
   const [previewSize, setPreviewSize] = useState<'desktop' | 'mobile'>('desktop')
   const [testRecipientDraft, setTestRecipientDraft] = useState<string | null>(null)
   const [preparedTest, setPreparedTest] = useState<PreparedTest | null>(null)
@@ -88,6 +90,7 @@ export function EmailReviewStageViewClient({
   const confirmedPreparation = preparedTest?.contentRevision === currentRevision &&
     preparedTest?.recipientEmail === testRecipient.trim().toLowerCase() ? preparedTest : null
   const sendTestURL = `/api/emails/${encodeURIComponent(emailId)}/send-test`
+  const previewURL = `/api/emails/${encodeURIComponent(emailId)}/preview`
   const isPilotRecipient = testRecipient.trim().toLowerCase() === automationPilot?.recipientEmail
   const pendingAutomationTest = automationPilot?.pending
 
@@ -95,7 +98,7 @@ export function EmailReviewStageViewClient({
     const version = ++loadVersion.current
 
     try {
-      const response = await fetch(`/api/emails/${encodeURIComponent(emailId)}/preview`, {
+      const response = await fetch(previewURL, {
         cache: 'no-store',
         credentials: 'include',
       })
@@ -110,7 +113,7 @@ export function EmailReviewStageViewClient({
     } finally {
       if (loadVersion.current === version) setPreviewLoading(false)
     }
-  }, [emailId])
+  }, [previewURL])
 
   useEffect(() => {
     void loadPreview()
@@ -146,6 +149,21 @@ export function EmailReviewStageViewClient({
       loadAutomationPilot(),
     ])
     setState('idle')
+  }
+
+  async function emailPreview() {
+    setSendingPreview(true)
+    setPreviewSendResult(null)
+    try {
+      const response = await fetch(previewURL, { credentials: 'include', method: 'POST' })
+      if (!response.ok) throw new Error(await response.text())
+      const result = await response.json() as { message: string }
+      setPreviewSendResult(result)
+    } catch (error) {
+      setPreviewSendResult({ error: true, message: error instanceof Error ? error.message : 'Unable to email the preview.' })
+    } finally {
+      setSendingPreview(false)
+    }
   }
 
   async function sendTest() {
@@ -311,6 +329,15 @@ export function EmailReviewStageViewClient({
                   {state === 'refreshing' ? 'Checking links…' : 'Recheck links'}
                 </Button>
               </div>
+              <Button buttonStyle="secondary" disabled={sendingPreview || !preview} onClick={() => void emailPreview()} size="small" type="button">
+                {sendingPreview ? 'Emailing preview…' : 'Email Preview to Me'}
+              </Button>
+              <p>Sends to your WebsiteGov account email. Use the test send to check iContact delivery.</p>
+              {previewSendResult && (
+                <div aria-live="polite" className="email-stage__notice" data-state={previewSendResult.error ? 'error' : 'success'}>
+                  {previewSendResult.message}
+                </div>
+              )}
               <div className="email-stage__actions" role="group" aria-label="Email preview size">
                 <button type="button" aria-pressed={previewSize === 'desktop'} onClick={() => setPreviewSize('desktop')}>Desktop</button>
                 <button type="button" aria-pressed={previewSize === 'mobile'} onClick={() => setPreviewSize('mobile')}>Mobile</button>

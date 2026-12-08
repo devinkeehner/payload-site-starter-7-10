@@ -6,6 +6,7 @@ import { canUseEmailFeatures } from '@/lib/access/isSuperUser'
 import { prepareEmailLayoutForRender } from '@/lib/email/footerContext'
 import { renderEmail } from '@/lib/email/renderEmail'
 import { getEmailWebVersionUrl } from '@/lib/email/webVersion'
+import { isSameOriginDraftRequest } from '@/lib/live-editor/emailDraft'
 
 type EmailDoc = {
   emailList?: unknown
@@ -34,39 +35,72 @@ function getRequestOrigin(req: Request): string {
   return host ? `${protocol}://${host}` : requestUrl.origin
 }
 
+async function renderSavedPreview(
+  req: Request,
+  id: string,
+  { payload, req: payloadReq }: Awaited<ReturnType<typeof getAuthenticatedPayloadRequest>>,
+) {
+  const email = (await payload.findByID({
+    collection: 'emails',
+    depth: 2,
+    draft: true,
+    id,
+    overrideAccess: false,
+    req: payloadReq,
+  })) as EmailDoc
+  const { layout } = await prepareEmailLayoutForRender({
+    email: email as Record<string, unknown>,
+    payload,
+    req: payloadReq,
+  })
+  const origin = getRequestOrigin(req)
+  const subject = email.subject || 'Email preview'
+  const rendered = await renderEmail({
+    layout,
+    origin,
+    preheader: email.preheader || '',
+    subject,
+    webVersionUrl: getEmailWebVersionUrl(id, origin),
+  })
+  return { rendered, subject }
+}
+
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { payload, req: payloadReq, user } = await getAuthenticatedPayloadRequest(req)
-
-  if (!user || !canUseEmailFeatures(user)) {
+  const context = await getAuthenticatedPayloadRequest(req)
+  if (!canUseEmailFeatures(context.user)) {
     return new Response('Unauthorized', { status: 403 })
   }
 
   try {
-    const email = (await payload.findByID({
-      collection: 'emails',
-      depth: 2,
-      draft: true,
-      id,
-      overrideAccess: false,
-      req: payloadReq,
-    })) as EmailDoc
-    const prepared = await prepareEmailLayoutForRender({
-      email: email as Record<string, unknown>,
-      payload,
-      req: payloadReq,
-    })
-    const rendered = await renderEmail({
-      layout: prepared.layout,
-      origin: getRequestOrigin(req),
-      preheader: email.preheader || '',
-      subject: email.subject || 'Email preview',
-      webVersionUrl: getEmailWebVersionUrl(String(id), getRequestOrigin(req)),
-    })
-
+    const { rendered } = await renderSavedPreview(req, id, context)
     return Response.json(rendered)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to render email preview'
     return new Response(message, { status: 500 })
+  }
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!isSameOriginDraftRequest(req)) return new Response('Forbidden', { status: 403 })
+
+  const context = await getAuthenticatedPayloadRequest(req)
+  if (!context.user || !canUseEmailFeatures(context.user)) return new Response('Unauthorized', { status: 403 })
+  const recipient = context.user.email?.trim()
+  if (!recipient || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient)) {
+    return new Response('Your WebsiteGov account needs a valid email address to receive a preview.', { status: 400 })
+  }
+
+  try {
+    const { id } = await params
+    const { rendered, subject } = await renderSavedPreview(req, id, context)
+    await context.payload.sendEmail({
+      ...rendered,
+      subject: `[PREVIEW] ${subject}`.replace(/[\r\n]+/g, ' ').slice(0, 255),
+      to: recipient,
+    })
+    return Response.json({ message: `Preview emailed to ${recipient}.` })
+  } catch {
+    return new Response('Could not email the preview. Check your inbox before trying again.', { status: 500 })
   }
 }
