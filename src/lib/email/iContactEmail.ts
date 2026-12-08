@@ -67,6 +67,21 @@ function getFirstRecord(data: unknown, key: 'messages' | 'sends'): UnknownRecord
   return Array.isArray(rows) && isRecord(rows[0]) ? rows[0] : null
 }
 
+export async function resolveIContactTestFolderSender(clientFolderId: string, fromEmail: string) {
+  const cfg = getIContactConfigFromEnv()
+  if (!cfg) throw new Error('iContact API credentials are missing.')
+  const accountId = await resolveIContactAccountId(cfg)
+  const response = await iContactFetch(cfg, `/icp/a/${accountId}/c/${clientFolderId}/campaigns`, { cache: 'no-store' })
+  if (!response.ok) throw new Error(`Could not read the iContact test folder sender properties (${response.status}).`)
+  const campaigns = isRecord(response.data) && Array.isArray(response.data.campaigns)
+    ? response.data.campaigns.filter(isRecord)
+    : []
+  const matches = campaigns.filter(campaign => getString(campaign.fromEmail).toLowerCase() === fromEmail.toLowerCase())
+  const id = matches.length === 1 ? getString(matches[0]?.campaignId) : ''
+  if (!/^[1-9]\d*$/.test(id)) throw new Error(`The iContact test folder must have exactly one sender property for ${fromEmail}.`)
+  return id
+}
+
 async function getDeliveryContext({
   campaignId,
   clientFolderId,

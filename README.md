@@ -435,6 +435,19 @@ A real authenticated database save/upload and provider delivery need separate
 integration verification with the intended local/staging environment. Browser
 fixture tests are not evidence of production deployment or iContact delivery.
 
+### Separate iContact folder for direct test sends
+
+To keep test sends in a separate iContact client folder, set `ICONTACT_DIRECT_TEST_TARGETS`
+to a JSON object keyed by the production audience's iContact client folder ID.
+
+```json
+{"123":{"clientFolderId":"321","fromEmail":"rep@example.gov","recipientEmail":"tester@example.gov"}}
+```
+
+Create one sender property for that From address in the test folder. The review page
+defaults to the configured test inbox and prepares a one-recipient list in that folder.
+An explicit Reply-to address must also resolve to a sender property in the test folder.
+
 ### iContact automation test pilot
 
 Set `ICONTACT_TEST_AUTOMATIONS_ENABLED=true` to enable the pilot. Keep the configured

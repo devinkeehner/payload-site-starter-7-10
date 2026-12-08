@@ -70,6 +70,7 @@ export function EmailReviewStageViewClient({
   const [previewLoading, setPreviewLoading] = useState(true)
   const [previewSize, setPreviewSize] = useState<'desktop' | 'mobile'>('desktop')
   const [testRecipientDraft, setTestRecipientDraft] = useState<string | null>(null)
+  const [directTestRecipient, setDirectTestRecipient] = useState<string | null>(null)
   const [preparedTest, setPreparedTest] = useState<PreparedTest | null>(null)
   const [state, setState] = useState<'error' | 'idle' | 'refreshing' | 'sendingTest' | 'sent'>('idle')
   const [message, setMessage] = useState<string | null>(null)
@@ -83,7 +84,7 @@ export function EmailReviewStageViewClient({
   )
   const builderURL = '/live-editor/emails/' + encodeURIComponent(emailId)
   const deliveryURL = `${baseURL}/delivery`
-  const testRecipient = testRecipientDraft ?? workflow?.email.recipientEmail ?? ''
+  const testRecipient = testRecipientDraft ?? directTestRecipient ?? workflow?.email.recipientEmail ?? ''
   const currentRevision = workflow?.email.contentRevision
   const confirmedPreparation = preparedTest?.contentRevision === currentRevision &&
     preparedTest?.recipientEmail === testRecipient.trim().toLowerCase() ? preparedTest : null
@@ -120,9 +121,15 @@ export function EmailReviewStageViewClient({
     fetch(sendTestURL, { cache: 'no-store', credentials: 'include', signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(await response.text())
-        const result = await response.json() as AutomationPilot | null
+        const result = await response.json() as AutomationPilot | { directRecipientEmail: string } | null
         if (signal?.aborted) return
-        setAutomationPilot(result)
+        if (result && 'directRecipientEmail' in result) {
+          setDirectTestRecipient(result.directRecipientEmail)
+          setAutomationPilot(null)
+        } else {
+          setDirectTestRecipient(null)
+          setAutomationPilot(result)
+        }
         setPilotError(null)
       })
       .catch((error: unknown) => {

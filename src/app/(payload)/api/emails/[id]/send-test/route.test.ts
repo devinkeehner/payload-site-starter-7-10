@@ -8,6 +8,7 @@ const fixtures = vi.hoisted(() => ({
   computeRenderedRevision: vi.fn(),
   getReadiness: vi.fn(),
   prepareIContactTestEmail: vi.fn(),
+  resolveTestSender: vi.fn(),
   sendIContactTestEmail: vi.fn(),
   sendAutomation: vi.fn(),
   verifyAutomation: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('@payload-config', () => ({ default: {} }))
 vi.mock('payload', () => ({ createPayloadRequest: fixtures.createPayloadRequest }))
 vi.mock('@/lib/email/iContactEmail', () => ({
   prepareIContactTestEmail: fixtures.prepareIContactTestEmail,
+  resolveIContactTestFolderSender: fixtures.resolveTestSender,
   sendIContactTestEmail: fixtures.sendIContactTestEmail,
 }))
 vi.mock('@/lib/email/iContactAutomationTest', () => ({
@@ -62,6 +64,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv('EMAIL_WEB_VERSION_SECRET', 'local-test-fixture')
   vi.stubEnv('ICONTACT_TEST_AUTOMATIONS_ENABLED', 'true')
+  vi.stubEnv('ICONTACT_DIRECT_TEST_TARGETS', undefined)
   fixtures.createPayloadRequest.mockResolvedValue({
     payload: {
       findByID: async () => ({
@@ -161,6 +164,31 @@ describe('automation pilot send route', () => {
       recipientEmail: 'pilot@example.com',
     })
     expect((await submit({ automationPilot: true })).status).toBe(409)
+    expect(fixtures.sendAutomation).not.toHaveBeenCalled()
+  })
+
+  it('verifies and sends in the separate folder using its sender and the configured inbox', async () => {
+    vi.stubEnv('ICONTACT_DIRECT_TEST_TARGETS', JSON.stringify({
+      '123': { clientFolderId: '321', fromEmail: 'rep@example.com', recipientEmail: 'test@example.com' },
+    }))
+    fixtures.resolveTestSender.mockResolvedValue('654')
+    fixtures.prepareIContactTestEmail.mockResolvedValue({ listId: '111', activeRecipientCount: 1 })
+    fixtures.sendIContactTestEmail.mockResolvedValue({ sendId: '222', recipientCount: 1 })
+
+    expect((await submit({ dryRun: true })).status).toBe(200)
+    expect(fixtures.resolveTestSender).toHaveBeenCalledWith('321', 'rep@example.com')
+    expect(fixtures.prepareIContactTestEmail).toHaveBeenCalledWith(expect.objectContaining({
+      clientFolderId: '321',
+      recipientEmail: 'test@example.com',
+    }))
+    expect((await submit({ preparedListId: '111' })).status).toBe(200)
+    expect(fixtures.sendIContactTestEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      campaignId: '654',
+      clientFolderId: '321',
+      preparedListId: '111',
+      recipientEmail: 'test@example.com',
+      fromEmail: 'rep@example.com',
+    }))
     expect(fixtures.sendAutomation).not.toHaveBeenCalled()
   })
 
