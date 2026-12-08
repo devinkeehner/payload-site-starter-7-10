@@ -137,7 +137,7 @@ describe('iContact campaign delivery', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/messages') || String(url).endsWith('/sends'))).toBe(false)
   })
 
-  it('does not subscribe during ordinary verification when the list is reserved for an automation', async () => {
+  it('uses a separate verified list when the original list is reserved for an automation', async () => {
     process.env.ICONTACT_ACCOUNT_ID = '373633'
     process.env.ICONTACT_API_BASE = 'https://provider.example.test'
     process.env.ICONTACT_APP_ID = 'app-id'
@@ -147,16 +147,26 @@ describe('iContact campaign delivery', () => {
     const recipientEmail = 'tester@example.com'
     const recipientKey = createHash('sha256').update(recipientEmail).digest('hex').slice(0, 10)
     const listName = `HRO Web Test — ${recipientEmail} — ${recipientKey}`
-    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ lists: [{ listId: '700', name: listName }] }))
+    const directName = `HRO Web Test — Direct — ${recipientEmail} — ${recipientKey}`
+    const lists = [{ listId: '700', name: listName }, { listId: '701', name: directName }]
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ lists }))
+      .mockResolvedValueOnce(Response.json({ lists }))
+      .mockResolvedValueOnce(Response.json({ contacts: [{ contactId: '800', email: recipientEmail }] }))
+      .mockResolvedValueOnce(Response.json({ subscriptions: [{}] }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ subscriptions: [{ contactId: '800', status: 'normal' }] }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(prepareIContactTestEmail({
       blockedListId: '700',
       clientFolderId: '147941',
       recipientEmail,
-    })).rejects.toThrow('reserved for the automation pilot')
+    })).resolves.toMatchObject({ activeRecipientCount: 1, listId: '701', listName: directName })
 
-    expect(fetchMock).toHaveBeenCalledOnce()
-    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('GET')
+    const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(writes).toHaveLength(1)
+    expect(JSON.parse(String(writes[0]?.[1]?.body))).toEqual({
+      subscription: { contactId: '800', listId: '701', status: 'normal' },
+    })
   })
 })

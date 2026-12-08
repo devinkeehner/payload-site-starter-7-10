@@ -268,12 +268,16 @@ export async function prepareIContactTestEmail({
     throw new Error('Choose an iContact-backed audience before sending a test email.')
   }
   const normalizedEmail = recipientEmail.trim().toLowerCase()
-  const listName = getIContactTestListName(normalizedEmail)
-  const { listId } = await ensureIContactList({
+  let listName = getIContactTestListName(normalizedEmail)
+  const listOptions = {
     clientFolderId,
     description: 'Single-recipient test list managed automatically by HRO Web.',
-    name: listName,
-  })
+  }
+  let { listId } = await ensureIContactList({ ...listOptions, name: listName })
+  if (listId === blockedListId) {
+    listName = listName.replace('HRO Web Test — ', 'HRO Web Test — Direct — ').slice(0, 255)
+    listId = (await ensureIContactList({ ...listOptions, name: listName })).listId
+  }
   if (listId === blockedListId) {
     throw Object.assign(new Error('This iContact list is reserved for the automation pilot.'), { status: 409 })
   }

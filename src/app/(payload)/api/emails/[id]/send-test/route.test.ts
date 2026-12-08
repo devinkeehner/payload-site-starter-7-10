@@ -61,6 +61,7 @@ function submit(body: Record<string, unknown>) {
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv('EMAIL_WEB_VERSION_SECRET', 'local-test-fixture')
+  vi.stubEnv('ICONTACT_TEST_AUTOMATIONS_ENABLED', 'true')
   fixtures.createPayloadRequest.mockResolvedValue({
     payload: {
       findByID: async () => ({
@@ -146,6 +147,20 @@ describe('automation pilot send route', () => {
 
     expect(response.status).toBe(409)
     expect(fixtures.prepareIContactTestEmail).not.toHaveBeenCalled()
+    expect(fixtures.sendAutomation).not.toHaveBeenCalled()
+  })
+
+  it('restores direct verification for the pilot inbox with its automation list reserved', async () => {
+    vi.stubEnv('ICONTACT_TEST_AUTOMATIONS_ENABLED', undefined)
+    fixtures.prepareIContactTestEmail.mockResolvedValue({ listId: '111', activeRecipientCount: 1 })
+    const response = await submit({ dryRun: true, recipientEmail: 'pilot@example.com' })
+    expect(response.status).toBe(200)
+    expect(fixtures.prepareIContactTestEmail).toHaveBeenCalledWith({
+      blockedListId: '456',
+      clientFolderId: '123',
+      recipientEmail: 'pilot@example.com',
+    })
+    expect((await submit({ automationPilot: true })).status).toBe(409)
     expect(fixtures.sendAutomation).not.toHaveBeenCalled()
   })
 

@@ -437,6 +437,10 @@ fixture tests are not evidence of production deployment or iContact delivery.
 
 ### iContact automation test pilot
 
+Set `ICONTACT_TEST_AUTOMATIONS_ENABLED=true` to enable the pilot. Keep the configured
+list IDs in `ICONTACT_TEST_AUTOMATIONS` while their iContact automations are active,
+even with the pilot disabled. Ordinary tests then use a separate list for the same inbox.
+
 Set `ICONTACT_TEST_AUTOMATIONS` to a JSON object keyed by iContact client folder ID. Each
 entry specifies `listId`, `messageId`, and `recipientEmail`. Include `messageName` if the
 attached message does not start with `TEST — `. Use the ID of the message attached to the

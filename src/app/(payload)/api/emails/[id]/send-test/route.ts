@@ -144,7 +144,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { payload, req: payloadReq, user } = await getAuthenticatedPayloadRequest(req)
   if (!user || !canUseEmailFeatures(user)) return new Response('Unauthorized', { status: 403 })
 
-  if (!process.env.ICONTACT_TEST_AUTOMATIONS?.trim()) return Response.json(null)
+  if (process.env.ICONTACT_TEST_AUTOMATIONS_ENABLED !== 'true' || !process.env.ICONTACT_TEST_AUTOMATIONS?.trim()) {
+    return Response.json(null)
+  }
 
   try {
     const email = await payload.findByID({
@@ -203,8 +205,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const clientFolderId = await getTestClientFolderId({ email, payload, req: payloadReq })
     const automationTarget = getIContactAutomationTestTarget(clientFolderId)
-    if (isAutomationPilot && !automationTarget) {
-      throw new Error('This iContact folder has no automation test configuration.')
+    const automationEnabled = process.env.ICONTACT_TEST_AUTOMATIONS_ENABLED === 'true'
+    if (isAutomationPilot && (!automationEnabled || !automationTarget)) {
+      return new Response('Automation tests are disabled. Use the regular test send.', { status: 409 })
     }
     if (confirmationRunId) {
       await confirmAutomationPilotReceipt({ emailId: id, folderId: clientFolderId, payload, runId: confirmationRunId })
@@ -243,7 +246,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     assertValidEmail(recipientEmail)
     // Preparing an ordinary test list can subscribe the recipient. For this list,
     // subscribing is already a delivery operation owned by the automation pilot.
-    if (!isAutomationPilot && automationTarget?.recipientEmail === recipientEmail.toLowerCase()) {
+    if (!isAutomationPilot && automationEnabled && automationTarget?.recipientEmail === recipientEmail.toLowerCase()) {
       isAutomationPilot = true
       throw Object.assign(new Error('Use Send Automation Test for the configured pilot inbox.'), { status: 409 })
     }
