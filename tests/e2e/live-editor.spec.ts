@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
+import { getFormEditorSchema } from '../../src/lib/live-editor/formDocument'
 import { getEmailPuckBlockSchema, getSharedPostBuilderSchema } from '../../src/lib/puck/schema'
 
 // Disconnected fixtures deliberately exercise Gov's real, native email schema.
@@ -110,9 +111,18 @@ async function mockEditor(context: BrowserContext, page: Page, initialEmail = fi
     return route.abort('blockedbyclient')
   })
 
-  // Install the proposed browser API before React mounts. The application gets
-  // no test-only execution hook; tests call only the tools it registers here.
-  await page.addInitScript(() => {
+  await mockWebMCP(page)
+  return {
+    writes, unexpected, previews,
+    get reads() { return reads },
+    get stored() { return stored },
+    conflict() { conflicts = true },
+  }
+}
+
+function mockWebMCP(page: Page) {
+  // Tests call only the tools the application registers with the browser API.
+  return page.addInitScript(() => {
     const tools: Record<string, BrowserTool> = {}
     ;(window as unknown as ToolWindow).__liveEditorTestTools = tools
     Object.defineProperty(document, 'modelContext', {
@@ -128,12 +138,6 @@ async function mockEditor(context: BrowserContext, page: Page, initialEmail = fi
       },
     })
   })
-  return {
-    writes, unexpected, previews,
-    get reads() { return reads },
-    get stored() { return stored },
-    conflict() { conflicts = true },
-  }
 }
 
 async function openEditor(page: Page) {
@@ -168,6 +172,57 @@ async function snapshot(page: Page) {
   expect(result.isError).not.toBe(true)
   return result.structuredContent
 }
+
+test('builds an unsaved form draft through WebMCP and undoes the entire batch', async ({ context, page }) => {
+  const unexpected: string[] = []
+  await context.route('**/api/**', route => {
+    const request = route.request()
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/live-editor/forms/webmcp-demo') {
+      return route.fulfill({ json: {
+        form: {
+          collection: 'forms', id: 'webmcp-demo', title: 'Volunteer signup',
+          updatedAt: '2026-11-06T12:00:00.000Z',
+          layout: [{ id: 'existing-name', blockType: 'text', name: 'fullName', label: 'Full name', required: true }],
+        },
+        schemas: getFormEditorSchema(),
+      } })
+    }
+    unexpected.push(`${request.method()} ${request.url()}`)
+    return route.abort()
+  })
+  await mockWebMCP(page)
+  await page.goto('/live-editor/forms/webmcp-demo')
+  await expect(page.locator('[data-live-editor-site-tools="ready"]')).toBeVisible({ timeout: 60_000 })
+  await expect(canvas(page).getByText('Full name', { exact: true })).toBeVisible({ timeout: 30_000 })
+  const initial = await snapshot(page)
+  const fields = [
+    { blockType: 'email', label: 'Email address', required: true },
+    { blockType: 'radio', label: 'Preferred shift', options: ['Morning', 'Afternoon'] },
+    { blockType: 'textarea', label: 'Anything else?' },
+  ]
+  const add = (inputs: unknown[], expectedRevision = initial.revision) =>
+    tool<{ revision: number }>(page, 'live_editor_add_form_fields', { expectedRevision, fields: inputs })
+
+  expect((await add([...fields, { blockType: 'select', label: 'Missing options' }])).isError).toBe(true)
+  expect(await snapshot(page)).toEqual(initial)
+  const changed = await add(fields)
+  expect(changed.isError).toBeUndefined()
+  expect(changed.structuredContent.revision).toBe(initial.revision + 1)
+  expect((await add(fields)).isError).toBe(true)
+  await expect(canvas(page).getByText('Preferred shift', { exact: true })).toBeVisible()
+  await expect(canvas(page).getByText('Morning', { exact: true })).toBeVisible()
+  await expect(canvas(page).getByText('Anything else?', { exact: true })).toBeVisible()
+  expect((await draft(page)).layout.map(block => [block.label, block.required])).toEqual([
+    ['Full name', true], ['Email address', true], ['Preferred shift', false], ['Anything else?', false],
+  ])
+  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(canvas(page).getByText('Preferred shift', { exact: true })).toHaveCount(0)
+  expect((await draft(page)).layout).toHaveLength(1)
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await expect(canvas(page).getByText('Preferred shift', { exact: true })).toBeVisible()
+  expect(unexpected).toEqual([])
+})
 
 async function editHeading(page: Page, value: string) {
   await canvas(page).getByTestId('block-heading').focus()

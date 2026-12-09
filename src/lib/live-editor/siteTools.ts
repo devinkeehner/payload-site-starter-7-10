@@ -1,6 +1,8 @@
 import { collectSectionSchemas, PAGE_SECTION, type SectionTemplate } from '@/lib/live-editor/pageSections'
-import { findBlock } from '@/lib/live-editor/document'
+import { findBlock, insertBlock, ROOT_SLOT } from '@/lib/live-editor/document'
 import { applyEditorCommand, readEditorCatalog, readEditorSnapshot, type EditorAgentState, type EditorCommandResult } from '@/lib/live-editor/agent'
+import { createUnsteadyBlock } from '@/lib/live-editor/catalog'
+import { slugifyFieldName } from '@/lib/puck/converters'
 import { MAX_DESIGN_MARKUP } from '@/lib/live-editor/designMarkup'
 import type { PreviewScrollTarget, readUnsteadyPreview } from '@/components/admin/live-editor/previewNavigation'
 
@@ -41,6 +43,11 @@ function inputObject(value: unknown, keys: string[]) {
 }
 const inputSchema = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
 const revisionSchema = { type: 'integer', minimum: 0, description: 'The revision from the latest live_editor_read_document result.' }
+const formChoiceFields = ['select', 'radio', 'checkbox-group']
+const formInputFields = ['text', 'email', 'textarea', 'number', 'checkbox', 'state', 'country', ...formChoiceFields]
+const maxFormFields = 12
+const maxFormLabelLength = 120
+const maxFormOptions = 30
 const idSchema = { oneOf: [{ type: 'string', minLength: 1 }, { type: 'number' }] }
 const pathSchema = { type: 'array', minItems: 1, maxItems: 24, items: { oneOf: [{ type: 'string' }, { type: 'integer', minimum: 0 }] }, description: 'Schema field path, e.g. ["heading"] or ["items",0,"text"].' }
 const destinationSchema = inputSchema({ ownerId: idSchema, path: { type: 'string' }, itemId: idSchema }, ['ownerId', 'path'])
@@ -106,7 +113,8 @@ const editDesignStylesSchema = inputSchema({
 
 /** No browser globals: usable directly by a future in-editor assistant. */
 export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime?: AbortSignal): UnsteadySiteTool[] {
-  const isPage = binding.getState().document.collection === 'pages'
+  const initial = binding.getState()
+  const isPage = initial.document.collection === 'pages'
   let minimumRevision = -1
   const stateNow = () => {
     const state = binding.getState()
@@ -158,6 +166,85 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
       }),
     },
   ]
+  const formFieldTypes = initial.document.collection === 'forms'
+    ? formInputFields.filter(type => initial.schemas.some(schema => schema.slug === type))
+    : []
+  if (formFieldTypes.length) tools.push({
+    name: 'live_editor_add_form_fields',
+    title: 'Add fields to the form draft',
+    description: 'Append labeled fields to the open form in the given order. Read the draft first to get its current revision and see existing fields. Set required to true where a response is mandatory, and supply option labels for choice fields. The added fields appear in the preview and can all be undone in one step. Changes are local until the user clicks Save form.',
+    inputSchema: inputSchema({
+      expectedRevision: revisionSchema,
+      fields: {
+        type: 'array', minItems: 1, maxItems: maxFormFields,
+        items: inputSchema({
+          blockType: { type: 'string', enum: formFieldTypes },
+          label: { type: 'string', minLength: 1, maxLength: maxFormLabelLength },
+          required: { type: 'boolean' },
+          options: {
+            type: 'array', minItems: 1, maxItems: maxFormOptions,
+            items: { type: 'string', minLength: 1, maxLength: maxFormLabelLength },
+            description: 'Required for select, radio, and checkbox-group. Enter the choice labels in display order.',
+          },
+        }, ['blockType', 'label']),
+      },
+    }, ['expectedRevision', 'fields']),
+    annotations: { readOnlyHint: false, untrustedContentHint: false, consequentialHint: false },
+    execute: execute(value => {
+      const input = inputObject(value, ['expectedRevision', 'fields'])
+      const current = stateNow()
+      if (input.expectedRevision !== current.revision) throw new Error('The draft changed. Read its current revision before editing again.')
+      if (!Array.isArray(input.fields) || input.fields.length < 1 || input.fields.length > maxFormFields) {
+        throw new Error(`Provide between 1 and ${maxFormFields} fields.`)
+      }
+
+      let document = current.document
+      const added = []
+      for (const item of input.fields) {
+        const { blockType, label, required, options } = inputObject(item, ['blockType', 'label', 'required', 'options'])
+        const schema = current.schemas.find(entry => entry.slug === blockType)
+        if (!schema || !formFieldTypes.includes(schema.slug)) throw new Error('Choose a supported form field type.')
+        if (typeof label !== 'string' || !label.trim() || label.length > maxFormLabelLength) {
+          throw new Error(`Each field needs a label of 1 to ${maxFormLabelLength} characters.`)
+        }
+        if (required !== undefined && typeof required !== 'boolean') throw new Error('Required must be true or false.')
+
+        const defaults = createUnsteadyBlock(schema)
+        if (formChoiceFields.includes(schema.slug)) {
+          if (!Array.isArray(options) || !options.length || options.length > maxFormOptions) {
+            throw new Error(`Each choice field needs between 1 and ${maxFormOptions} options.`)
+          }
+          const values = new Set<string>()
+          defaults.options = options.map((option, index) => {
+            if (typeof option !== 'string' || !option.trim() || option.length > maxFormLabelLength) {
+              throw new Error(`Each option needs a label of 1 to ${maxFormLabelLength} characters.`)
+            }
+            const label = option.trim()
+            const value = slugifyFieldName(label, `option${index + 1}`)
+            if (values.has(value)) throw new Error('Each option must have a distinct label.')
+            values.add(value)
+            return { label, value }
+          })
+        } else if (options !== undefined) {
+          throw new Error('Options are only supported for choice fields.')
+        }
+        const block = {
+          ...defaults,
+          name: slugifyFieldName(label, schema.slug),
+          label: label.trim(),
+          required: required ?? false,
+        }
+        const result = insertBlock(document, ROOT_SLOT, block, null, { schemas: current.schemas })
+        document = result.document
+        added.push({ id: result.selectedId, blockType: schema.slug, label: block.label, required: block.required })
+      }
+
+      const revision = current.revision + 1
+      binding.commit({ document, revision, selectedId: added.at(-1)?.id ?? null })
+      minimumRevision = revision
+      return { revision, added }
+    }),
+  })
   if (isPage) {
     const stagePreview = binding.stageSitePreview
     if (stagePreview) tools.push({

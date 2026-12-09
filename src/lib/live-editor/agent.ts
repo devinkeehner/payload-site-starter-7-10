@@ -324,7 +324,9 @@ export function readEditorSnapshot(state: EditorAgentState, blockId?: Id) {
     if (block.id == null || seen.has(String(block.id))) return []
     seen.add(String(block.id))
     const schema = findBlockSchema(block.blockType, state.schemas)
-    return [{ id: block.id, blockType: block.blockType, label: schema?.label || block.blockType || 'Unknown block',
+    const label = state.document.collection === 'forms' && typeof block.label === 'string' && block.label.trim()
+      ? block.label : schema?.label || block.blockType || 'Unknown block'
+    return [{ id: block.id, blockType: block.blockType, label,
       ...(state.document.collection === 'pages' && typeof block.blockName === 'string' && block.blockName ? { name: block.blockName } : {}),
       slotId: slot.id, editable: Boolean(schema), ...(blockId != null && String(blockId) === String(block.id) && schema ? { fields: readableFields(block, schema.fields) } : {}) }]
   }))
