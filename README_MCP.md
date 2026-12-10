@@ -27,3 +27,15 @@ If you still have older setup scripts, `PAYLOAD_MCP_API_KEY` is accepted by the 
 - Prefer the live `/api/mcp` endpoint whenever possible
 - Keep MCP secrets in environment variables only
 - The proxy route is for compatibility, not the primary backend path
+
+## Upload an image from Omarchy
+
+The direct `/api/mcp` endpoint supports `uploadMediaAsset`. In Payload admin, open the WebsiteGov **Payload MCP API Key** used by Codex and enable **Upload Media Asset** under **Tools**. Leave it disabled on keys that don't need it. The key's user must belong to the destination tenant or be a super admin. This tool is intentionally not added to the ChatGPT OAuth proxy, which forwards requests using a shared service key rather than the signed-in user's individual tenant permissions.
+
+With the authorized `PAYLOAD_MCP_TOKEN` already in the shell, run:
+
+```bash
+node scripts/upload-mcp-image.mjs TENANT_ID ./image.png "Describe the image"
+```
+
+The helper sends the file bytes directly to WebsiteGov; no copying base64 into chat and no server-side file paths. It returns the Media record ID, original image URL, and social-preview URL when generated. Supported still formats are PNG, JPEG, and WebP, up to 3 MiB and 16 megapixels. The server checks the file type and removes embedded metadata. An upload does not edit or publish a post, but the uploaded image may be reachable by its media URL. To use it for a link preview, set the returned ID in **SEO → Social image** on the draft.

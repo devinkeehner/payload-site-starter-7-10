@@ -14,6 +14,7 @@ import { shareDocumentToTenants } from '@/lib/mcp-tenant-shares'
 import { importIContactFolder, importIContactList } from '@/lib/email/importIContact'
 import { Pages } from '@/collections/Pages'
 import { isSuperUser } from '@/lib/access/isSuperUser'
+import { rememberMcpKeyOwner, requireMediaUploadOptIn, uploadMediaAssetTool } from './uploadMediaAsset'
 
 const mcpCollections = {
   posts: { enabled: { find: true, create: true, update: true, delete: true } },
@@ -5001,6 +5002,8 @@ const updatePolicyVoicesCardLinksTool = {
 export const createPayloadMcpPlugin = () =>
   mcpPlugin({
     collections: mcpCollections,
+    overrideApiKeyCollection: requireMediaUploadOptIn,
+    overrideAuth: rememberMcpKeyOwner,
     mcp: {
       tools: [
         refreshIContactCacheTool,
@@ -5016,6 +5019,7 @@ export const createPayloadMcpPlugin = () =>
         getGlobalDocumentTool,
         updateGlobalDocumentTool,
         shareDocumentToTenantsTool,
+        uploadMediaAssetTool,
         upsertPageWithBlocksTool,
         listPageBlocksTool,
         getBlockShapeTool,
