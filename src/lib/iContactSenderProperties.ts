@@ -8,6 +8,7 @@ import {
 
 type Row = Record<string, unknown>
 const id = /^[1-9]\d*$/
+const maxCreatesPerRequest = 10
 const text = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
 const fields = [
   'name', 'description', 'fromName', 'fromEmail', 'company', 'companyName',
@@ -87,6 +88,7 @@ export async function copyIContactSenderProperties(args: {
   }
   const results = []
   const planned = new Map<string, string>()
+  let createdCount = 0
   for (const { folderId, rows } of sources) {
     for (const source of rows) {
       const sourceCampaignId = text(source.campaignId)
@@ -106,6 +108,8 @@ export async function copyIContactSenderProperties(args: {
       } else if (dryRun) {
         results.push({ ...sender, status: planned.has(nameKey) ? 'duplicate in sources' : 'would create' })
         planned.set(nameKey, key)
+      } else if (createdCount >= maxCreatesPerRequest) {
+        results.push({ ...sender, status: 'pending', reason: 'Run the copy again to continue with the remaining senders.' })
       } else {
         try {
           const result = await iContactFetch(config, pathFor(account, destinationFolderId), {
@@ -120,6 +124,7 @@ export async function copyIContactSenderProperties(args: {
           const campaignId = text(copies[0]?.campaignId)
           destination.splice(0, destination.length, ...verified)
           results.push({ ...sender, status: 'created', destinationCampaignId: campaignId })
+          createdCount += 1
         } catch (error) {
           results.push({ ...sender, status: 'failed', reason: error instanceof Error ? error.message : 'request failed' })
           return { destinationFolderId, dryRun, stoppedEarly: true, sourceErrors, results }

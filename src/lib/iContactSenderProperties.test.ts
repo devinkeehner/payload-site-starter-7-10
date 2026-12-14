@@ -72,4 +72,30 @@ describe('iContact shared test sender properties', () => {
       results: [{ sourceCampaignId: '31', status: 'would create' }],
     })
   })
+  it('verifies at most ten new senders per call and resumes with the remaining sender', async () => {
+    const rows = Array.from({ length: 11 }, (_, i) => ({ ...source, campaignId: String(31 + i), name: `Sender ${i}` }))
+    const copied: typeof rows = []
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/c?')) return Response.json({
+        total: 2, clientfolders: ['3', '4'].map(clientFolderId => ({ clientFolderId })),
+      })
+      if (init?.method === 'POST') {
+        const [row] = JSON.parse(String(init.body))
+        copied.push({ ...row, campaignId: String(51 + copied.length) })
+        return Response.json({})
+      }
+      const campaigns = url.includes('/c/3/') ? rows : copied
+      return Response.json({ total: campaigns.length, campaigns })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const input = { destinationFolderId: clientFolderId, dryRun: false, sourceFolderIds: [sourceFolderId] }
+    const first = await copyIContactSenderProperties(input)
+    expect(first.results.filter(row => row.status === 'created')).toHaveLength(10)
+    expect(first.results.filter(row => row.status === 'pending')).toHaveLength(1)
+    const next = await copyIContactSenderProperties(input)
+    expect(next.results.filter(row => row.status === 'existing')).toHaveLength(10)
+    expect(next.results.filter(row => row.status === 'created')).toHaveLength(1)
+    expect(copied).toHaveLength(11)
+  })
 })
