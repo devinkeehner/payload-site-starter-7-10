@@ -129,3 +129,26 @@ it('shares layout review with Design and rejects stale repairs',async()=>{
  expect(review).not.toHaveBeenCalled()
  expect((await tool.execute({viewport:'mobile'})).structuredContent).toMatchObject({revision:4,repaired:false})
 })
+
+it('runs shared design shortcuts as revision-checked draft transactions', async () => {
+ let state:EditorAgentState={document:{collection:'pages',layout:[]},revision:0,schemas}
+ const tools=createUnsteadyAgentTools({getState:()=>state,commit:next=>{state={...state,...next}},review:vi.fn(async()=>({fixes:[]}))})
+ async function invoke(name:string,args:object){
+  const tool=tools.find(t=>t.name==='live_editor_'+name)!
+  expect(designChatToolDefinitions.some(t=>t.name===tool.name)).toBe(true)
+  const response=await tool.execute({expectedRevision:state.revision,...args})
+  expect(response.isError,JSON.stringify(response.structuredContent)).toBeFalsy()
+ }
+ await invoke('create_comparison_chart',{title:'History',unit:'USD',items:[{label:'2020',category:'Revenue',value:235}]})
+ const blockId=state.document.layout![0]!.id
+ await invoke('configure_editable_fields',{blockId,controls:[{label:'Units',target:{block:'Figures',field:'unit'}}]})
+ await invoke('redesign_section',{blockId,layout:{children:[{field:'Figures'}]}})
+ await invoke('improve_typography',{blockId,fields:[{field:'Figures',role:'body'}]})
+ const items=[{label:'Credit',keyName:'credit',value:'100'}]
+ await invoke('batch',{commands:[{type:'design_section',section:{title:'Relief',fields:[{name:'Choices',element:{blockType:'sectionChoices',channel:'budget',items}}],layout:{children:[{field:'Choices'}]}}}]})
+ const choices=()=> (state.document.layout![1]!.children as {id:string}[])[0]!
+ await invoke('style_interactive_cards',{blockId:choices().id,cardAccent:'navy',cardShape:'square',cardDensity:'compact'})
+ expect(choices()).toMatchObject({items,cardAccent:'navy',cardShape:'square',cardDensity:'compact'})
+ await invoke('repair_responsive_layout',{viewport:'mobile'})
+ expect(state.revision).toBe(5) // Replacing a layout with itself does not create an undo entry.
+})

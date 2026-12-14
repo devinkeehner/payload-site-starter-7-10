@@ -25,7 +25,7 @@ export type StoredDesignChatMessage = {
   webSources?: string[]
 }
 
-export type DesignChatThread = { id: string; messages: StoredDesignChatMessage[]; busy: boolean }
+export type DesignChatThread = { preferences?: string; id: string; messages: StoredDesignChatMessage[]; busy: boolean }
 export type DesignChatRequest = {
   chatId: string
   message: { content: string; attachments: ChatAttachment[] }

@@ -3104,6 +3104,9 @@ export interface PageSectionChoices {
   url?: string | null;
   format?: ('dollars' | 'number') | null;
   mode?: ('multiple' | 'single') | null;
+  cardDensity?: ('standard' | 'compact' | 'roomy') | null;
+  cardAccent?: ('blue' | 'navy' | 'red') | null;
+  cardShape?: ('standard' | 'square' | 'round') | null;
   items?:
     | {
         label: string;
@@ -6609,6 +6612,9 @@ export interface PageSectionChoicesSelect<T extends boolean = true> {
   url?: T;
   format?: T;
   mode?: T;
+  cardDensity?: T;
+  cardAccent?: T;
+  cardShape?: T;
   items?:
     | T
     | {

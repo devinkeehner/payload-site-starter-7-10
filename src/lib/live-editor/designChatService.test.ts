@@ -4,7 +4,7 @@ import { readDesignChatRequest, readDesignToolResult, streamDesignChat } from '.
 import type { DesignChatRequest, DesignToolResult } from './designChatProtocol'
 
 const chatId = 'da6be39c-78f3-4ac5-aee7-4d6481c6e20f'
-const base: DesignChatRequest = { chatId, message: { content: 'Build a gallery.', attachments: [] } }
+const base: DesignChatRequest = { chatId, message: { content: 'Build a gallery and form.', attachments: [] } }
 const body = (value: unknown) => new Request('https://cms.example.test/design-chat', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
 })
@@ -109,7 +109,7 @@ describe('design chat', () => {
       return browserResult
     })
     const request: DesignChatRequest = {
-      ...base, selectedId: 'card-1', message: { ...base.message, attachments: [
+      ...base, selectedId: 'card-1', message: { ...base.message, content:'Rename the heading only', attachments: [
         { kind: 'image', name: 'reference.jpg', data: screenshot },
         { kind: 'pdf', name: 'reference.pdf', data: 'data:application/pdf;base64,YWJj' },
       ] },
@@ -139,7 +139,7 @@ describe('design chat', () => {
     expect(new Headers(first.headers).get('authorization')).toBe('Bearer server-secret')
     const input = JSON.parse(first.body)
     expect(input).toMatchObject({ model: 'gpt-6.3-astra', service_tier: 'priority', reasoning: { effort: 'high' }, store: false, stream: true, parallel_tool_calls: false })
-    expect(input.tools.map((item: { name: string }) => item.name)).toContain('live_editor_design_section')
+    expect(input.tools.map((item: { name: string }) => item.name)).toContain('live_editor_discover_tools')
     expect(input.tools.map((item: { name: string }) => item.name)).not.toContain('live_editor_save_section')
     expect(input.input).toEqual(expect.arrayContaining([
       expect.objectContaining({ role: 'assistant' }),
@@ -196,3 +196,88 @@ describe('design chat', () => {
     await expect(readDesignToolResult(body({ id: chatId, output: '{}', screenshot: 'https://example.test/image' }))).rejects.toThrow(/invalid/)
   })
 })
+
+const success = () => providerStream([{type:'message',id:'msg_end',role:'assistant',status:'completed',content:[{type:'output_text',text:'OK',annotations:[]}]}],'OK')
+const action = (name:string,args:object) => providerStream([{type:'function_call',id:'fc_'+name,status:'completed',call_id:'call_'+name,name:'live_editor_'+name,arguments:JSON.stringify(args)}])
+async function exercise(content:string,provider:ReturnType<typeof vi.fn>,execute=vi.fn(),selectedId?:string){
+ vi.stubGlobal('fetch',provider)
+ const events=await new Response(streamDesignChat({...base,selectedId,message:{content,attachments:[]}},'fake','editor',new AbortController().signal,{
+  history:[],preferences:'Use navy accents',references:[{kind:'image',name:'ref.jpg',data:'data:image/jpeg;base64,YWJj'}],finish:vi.fn().mockResolvedValue({id:chatId,messages:[],busy:false})
+ },execute,{req:{} as PayloadRequest,tenantId:'tenant'})).text()
+ expect(events).toContain('"type":"done"')
+ return provider.mock.calls.map(([,init])=>JSON.parse(init.body))
+}
+
+it('discovers optional groups and isolates a rejected tool without replaying edits',async()=>{
+ const provider=vi.fn().mockResolvedValueOnce(action('edit_draft',{}))
+ .mockResolvedValueOnce(action('discover_tools',{group:'media'}))
+ .mockResolvedValueOnce(new Response(JSON.stringify({error:{code:'invalid_function_parameters',message:"Invalid schema for function 'live_editor_import_image'",param:'tools[2].parameters'}}),{status:400,headers:{'Content-Type':'application/json'}}))
+ .mockResolvedValueOnce(success())
+ const execute=vi.fn().mockResolvedValue({id:chatId,output:'{"changed":true}'})
+ const requests=await exercise('Rename a label',provider,execute)
+ expect(execute).toHaveBeenCalledTimes(1)
+ expect(requests).toHaveLength(4)
+ const names=requests.map(r=>r.tools.map((t:{name:string})=>t.name))
+ expect(names[0]).not.toContain('live_editor_import_image')
+ expect(names[2]).toContain('live_editor_import_image')
+ expect(names[3]).not.toContain('live_editor_import_image')
+ expect(names[3]).toContain('live_editor_browse_gallery')
+ expect(JSON.stringify(requests[0].input)).toContain('Use navy accents')
+})
+
+it('checks the selection and the changed section across three viewports',async()=>{
+ const provider=vi.fn().mockResolvedValueOnce(action('style_interactive_cards',{})).mockResolvedValueOnce(success())
+ const execute=vi.fn(async(name:string)=>({id:chatId,output:name.endsWith('cards')?'{"changed":true,"heading":"Relief"}':'{}',screenshot:name.includes('capture')?'data:image/jpeg;base64,YWJj':undefined}))
+ await exercise('Style the cards',provider,execute,'selected')
+ expect(execute.mock.calls.map(call=>call[0])).toEqual(['capture_canvas','style_interactive_cards','diagnostics','capture_site_preview','capture_site_preview','capture_site_preview'].map(x=>'live_editor_'+x))
+ expect((execute.mock.calls as unknown[][]).slice(-3).map(call=>call[1])).toEqual(['desktop','tablet','mobile'].map(viewport=>({viewport,heading:'Relief'})))
+})
+
+it('validates every serialized design tool before build',async()=>{
+ const send=globalThis.fetch
+ vi.stubEnv('DESIGN_REFERENCE_CAPTURE_URL','https://example.org/capture')
+ vi.stubEnv('DESIGN_REFERENCE_CAPTURE_TOKEN','test')
+ try{
+ const [request]=await exercise('Build a gallery, form, chart, mobile layout, reference and search online',vi.fn().mockResolvedValueOnce(success()))
+ const {designChatToolDefinitions}=await import('./designChatTools')
+ const {designResourceDefinitions}=await import('./designResourceSchemas')
+ const names=new Set<string>()
+ function validate(s:any,strict:boolean){
+  if(!s||typeof s!=='object')return
+  if(strict && s.type==='object'){
+   expect(s.additionalProperties).toBe(false)
+   expect(new Set(s.required)).toEqual(new Set(Object.keys(s.properties)))
+  }
+  if(strict)expect(s.format).not.toBe('uri')
+  for(const v of Object.values(s))validate(v,strict)
+ }
+ for(const t of request.tools){
+  if(t.type!=='function')continue
+  expect(names.has(t.name)).toBe(false)
+  names.add(t.name)
+  expect(t.parameters.type).toBe('object')
+  validate(t.parameters,t.strict)
+ }
+ for(const t of [...designChatToolDefinitions,...designResourceDefinitions,{name:'capture_reference_page'}])expect(names.has(t.name),t.name).toBe(true)
+ const required = process.env.DESIGN_SCHEMA_CHECK==='1'
+ if(required || (process.env.RENDER && process.env.OPENAI_API_KEY && process.env.DESIGN_SCHEMA_CHECK==='build')){
+  const key=process.env.OPENAI_API_KEY
+  if(!key)throw new Error('Set OPENAI_API_KEY for the live tool check')
+  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:request.model,tools:request.tools,tool_choice:'none',input:'Reply OK.',max_output_tokens:128,store:false,service_tier:'priority',reasoning:{effort:'high'}}),signal:AbortSignal.timeout(30000)}).catch(()=>{
+    if(required)throw new Error('Design provider unreachable')
+    console.warn('Live design tool check skipped: provider unreachable')
+    return null
+  })
+  if(!response)return
+  if (!required && (response.status===429 || response.status>=500)){
+    console.warn('Live design tool check skipped',response.status)
+    return
+  }
+  if(response.ok)console.info('Live design tool check passed')
+  if(!response.ok){
+   const error=(await response.json()).error
+   throw new Error('Design tool check failed '+response.status+' '+error.code+' '+error.param)
+  }
+ }
+ }finally{vi.unstubAllEnvs()}
+},35000)

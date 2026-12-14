@@ -64,7 +64,7 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
   binding: UnsteadyAgentBinding
   selectedId: string | null
   capture: (input: unknown, signal: AbortSignal) => Promise<{ screenshot: string; info: unknown }>
-  showEdit: (id: string | null, signal: AbortSignal) => Promise<string | undefined>
+  showEdit: (id: string | null, signal: AbortSignal) => Promise<{label?:string;heading?:string} | undefined>
 }) {
   const url = `${apiURL}/design-chat`
   const [thread, setThread] = useState<DesignChatThread | null>(null)
@@ -176,10 +176,16 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
           } else if (tool) {
             const revision = binding.getState().revision
             const result = await tool.execute(call.arguments, { signal })
-            output = JSON.stringify({ ok: !result.isError, data: result.structuredContent })
+            const data = objectValue(result.structuredContent)
+            const targeted = objectValue(call.arguments).blockId
+            const compact = call.name === 'live_editor_read_document' && Array.isArray(data.blocks)
+              ? { ...data, blocks: targeted == null ? data.blocks : data.blocks.filter(b => String(b.id) === String(targeted)),
+                slots: Array.isArray(data.slots) ? data.slots.map(s => ({id:s.id,label:s.label,active:s.active})) : undefined }
+              : result.structuredContent
+            output = JSON.stringify({ ok: !result.isError, data: compact })
             if (!result.isError && !tool.annotations.readOnlyHint && binding.getState().revision !== revision) {
-              const data = objectValue(result.structuredContent)
-              const id = data.sectionId ?? data.selectedId
+              const id = data.sectionId ?? data.selectedId ?? targeted ?? (Array.isArray(data.ids) ? data.ids.at(-1) : null)
+              output = JSON.stringify({ ok: true, changed: true, data: compact })
               const command = objectValue(objectValue(call.arguments).command)
               changed = { id: id == null ? null : String(id), operation: typeof command.type === 'string' ? command.type : call.name }
             }
@@ -190,7 +196,8 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
         signal.throwIfAborted()
         if (changed) {
           const verb = editVerbs[changed.operation] ?? 'Updated'
-          const label = await currentEdit.current(changed.id, signal)
+          const {label,heading} = await currentEdit.current(changed.id, signal) ?? {}
+          if (heading) output = JSON.stringify({...JSON.parse(output),heading})
           signal.throwIfAborted()
           setEdits(current => [...current, label ? `${verb} ${label}` : changed.id ? `${verb} a draft block` : editVerbs[changed.operation] ?? 'Updated the draft'])
           await new Promise(resolve => setTimeout(resolve, 420))
@@ -221,16 +228,17 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
     }
   }
 
-  const clear = async () => {
+  const updateThread = async (preferences?: string) => {
     if (pending.current || !thread || thread.busy) return
     const controller = new AbortController()
     pending.current = controller
-    setActivity('Starting a new chat'); setError('')
+    setActivity(preferences === undefined ? 'Starting a new chat' : 'Saving preferences'); setError('')
     try {
-      const response = await chatFetch(`${url}/reset`, controller.signal, { chatId: thread.id })
+      const response = await chatFetch(`${url}/${preferences === undefined ? 'reset' : 'preferences'}`, controller.signal, { chatId: thread.id, preferences })
       const next = await response.json() as DesignChatThread
       controller.signal.throwIfAborted()
-      setThread(next); setEdits([]); setFiles([]); setDraft('')
+      setThread(next)
+      if (preferences === undefined) { setEdits([]); setFiles([]); setDraft('') }
     } catch (cause) {
       if (!controller.signal.aborted) { setError((cause as Error).message); setRefresh(value => value + 1) }
     } finally {
@@ -239,7 +247,8 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
   }
 
   return {
-    messages: thread?.messages ?? [], draft, setDraft, files, addFiles, reply, activity, edits, error, send, clear,
+    messages: thread?.messages ?? [], draft, setDraft, files, addFiles, reply, activity, edits, error, send, clear: () => updateThread(),
+    preferences: thread?.preferences ?? '', savePreferences: (value: string) => updateThread(value),
     available: Boolean(thread && !thread.busy && !loading && !activity),
     loading, busyElsewhere: Boolean(thread?.busy && !activity),
     retry: () => { setError(''); setRefresh(value => value + 1) },

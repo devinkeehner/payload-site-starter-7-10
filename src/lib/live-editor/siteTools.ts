@@ -1,3 +1,4 @@
+import { designOperations } from './designOperations'
 import {properties} from '@/components/blocks/composable-section/DesignedSection'
 import {z} from 'zod-v4'
 import {designResourceDefinitions} from './designResourceSchemas'
@@ -290,7 +291,7 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     })
     if(binding.review)tools.push({
       name:'live_editor_review_layout',title:'Compare canvas and website',description:'Compare designed field dimensions and overflow in editor and website. Optionally provide a user-approved public reference URL for a top-of-page image difference score (desktop/mobile). Set repair=true with expectedRevision for one undoable repair of collapsed fields. Check again afterward.',
-      annotations:{...read,readOnlyHint:false,untrustedContentHint:true},inputSchema:inputSchema({viewport:{enum:['desktop','tablet','mobile']},reference:{type:'string',maxLength:2048},repair:{type:'boolean'},expectedRevision:revisionSchema}),
+      annotations:{...read,readOnlyHint:false,untrustedContentHint:true},inputSchema:inputSchema({viewport:{type:'string',enum:['desktop','tablet','mobile']},reference:{type:'string',maxLength:2048},repair:{type:'boolean'},expectedRevision:revisionSchema}),
       execute:execute(async(value,signal)=>{
         const input=z.strictObject({viewport:z.enum(['desktop','tablet','mobile']).optional(),reference:z.string().max(2048).url().optional(),repair:z.boolean().optional(),expectedRevision:z.number().int().optional()}).parse(value)
         const current=stateNow()
@@ -460,5 +461,6 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
       }),
     })
   }
+  if (isPage) tools.push(...designOperations(tools))
   return tools
 }

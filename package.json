@@ -5,7 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "cross-env NODE_OPTIONS=--no-deprecation next build",
+    "check:design": "cross-env DESIGN_SCHEMA_CHECK=1 vitest run src/lib/live-editor/designChatService.test.ts",
+    "build": "cross-env DESIGN_SCHEMA_CHECK=build vitest run src/lib/live-editor/designChatService.test.ts && cross-env NODE_OPTIONS=--no-deprecation next build",
     "dev": "cross-env NODE_COMPILE_CACHE=node_modules/.cache/node-compile-cache NODE_OPTIONS=--no-deprecation next dev --turbopack",
     "dev:fast": "cross-env DISABLE_PAYLOAD_HMR=true NODE_COMPILE_CACHE=node_modules/.cache/node-compile-cache NODE_OPTIONS=--no-deprecation next dev --turbopack",
     "dev:mcp": "cross-env PAYLOAD_ENABLE_MCP=true NODE_COMPILE_CACHE=node_modules/.cache/node-compile-cache NODE_OPTIONS=--no-deprecation next dev --turbopack",

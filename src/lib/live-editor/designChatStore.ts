@@ -9,6 +9,7 @@ import {
 import { captureCanvasTool, captureSitePreviewTool } from './designChatTools'
 
 type Thread = {
+  preferences?: string
   _id: string
   id: string
   messages: StoredDesignChatMessage[]
@@ -32,7 +33,7 @@ export function designChatStore(req: PayloadRequest, scope: string) {
   const threads = db.collection<Thread>('liveEditorDesignChats')
   const exchanges = db.collection<ToolExchange>('liveEditorDesignChatExchanges')
   const view = (doc: Thread): DesignChatThread => ({
-    id: doc.id, messages: doc.messages, busy: Boolean(doc.active && doc.active.expiresAt > new Date()),
+    preferences: doc.preferences, id: doc.id, messages: doc.messages, busy: Boolean(doc.active && doc.active.expiresAt > new Date()),
   })
 
   return {
@@ -41,6 +42,15 @@ export function designChatStore(req: PayloadRequest, scope: string) {
         $setOnInsert: { id: randomUUID(), messages: [] },
       }, { upsert: true, returnDocument: 'after' })
       if (!current) throw new Error('Unable to read the design chat.')
+      return view(current)
+    },
+
+    async savePreferences(chatId: string, preferences: string) {
+      const current = await threads.findOneAndUpdate({
+        _id: scope, id: chatId,
+        $or: [{ active: { $exists: false } }, { 'active.expiresAt': { $lte: new Date() } }],
+      }, { $set: { preferences } }, { returnDocument: 'after' })
+      if (!current) throw new NativeDraftError('This chat is busy or changed in another tab. Reload the conversation and try again.', 409)
       return view(current)
     },
 
@@ -72,7 +82,7 @@ export function designChatStore(req: PayloadRequest, scope: string) {
       }, { returnDocument: 'before' })
       if (!before) throw new NativeDraftError('This chat is busy or changed in another tab. Reload the conversation and try again.', 409)
       return {
-        history: before.messages, references: before.references ?? [],
+        ...(before.preferences ? { preferences: before.preferences } : {}), history: before.messages, references: before.references ?? [],
         finish: async (content: string, extras?: { webSources?: string[]; references?: DesignReferenceImage[] }) => {
           const references = extras?.references
           const message = { id: randomUUID(), role: 'assistant' as const, content,

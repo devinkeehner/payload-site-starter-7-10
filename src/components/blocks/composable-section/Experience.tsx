@@ -6,6 +6,9 @@ import styles from './experience.module.css'
 import { type Row, State, key, empty, usePublish } from './ExperienceState'
 import { Panel, Meter, Toggle, Range, DataTable } from './Primitives'
 export type Data = {
+  cardDensity?: string
+  cardAccent?: string
+  cardShape?: string
   title?: string
   items?: Row[]
   limit?: string
@@ -80,7 +83,7 @@ function Choices({ b, rows }: { b: Data; rows: Row[] }) {
           set={(i) => filterBy(['', ...categories, ':selected'][i] || '')}
         />
       )}
-      <div className={styles.cards}>
+      <div className={styles.cards} data-density={b.cardDensity} data-accent={b.cardAccent} data-shape={b.cardShape}>
         {list.map((r) => (
           <button
             type="button"

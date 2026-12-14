@@ -92,6 +92,9 @@ const leaves = [
     url(),
     select('format', 'Units', ['dollars', 'number']),
     select('mode', 'Selection', ['multiple', 'single']),
+    select('cardDensity', 'Card spacing', ['standard', 'compact', 'roomy']),
+    select('cardAccent', 'Selected card color', ['blue', 'navy', 'red']),
+    select('cardShape', 'Card corners', ['standard', 'square', 'round']),
     rows(
       'Choices',
       [

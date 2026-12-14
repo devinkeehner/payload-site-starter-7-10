@@ -26,3 +26,8 @@
 .edits svg { flex: none; color: var(--ue-accent); }
 @keyframes reveal-edit { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .edits li { animation: none; } }
+
+.preferences { padding: .55rem 0; border-bottom: 1px solid var(--ue-line); font-size: .86rem; }
+.preferences summary { cursor: pointer; }
+.preferences form { display: grid; gap: .55rem; margin-top: .6rem; }
+.preferences textarea, .preferences button { display:block; box-sizing:border-box; width:100%; padding:.5rem; background:var(--ue-panel); color:var(--ue-text); border:1px solid var(--ue-line); border-radius:6px; font:inherit; }

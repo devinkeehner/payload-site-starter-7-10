@@ -22,6 +22,20 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
       <div><h2>Design a section</h2><small>Astra 6.3 · High · Fast</small></div>
       <button type="button" onClick={chat.clear} disabled={!chat.available || !chat.messages.length}>New chat</button>
     </header>
+    <details className={styles.preferences}>
+      <summary>Design preferences</summary>
+      <form onSubmit={event => {
+        event.preventDefault()
+        void chat.savePreferences(String(new FormData(event.currentTarget).get('preferences') ?? ''))
+      }}>
+        <label>Style and project notes for this page
+          <textarea key={chat.preferences} name="preferences" defaultValue={chat.preferences} maxLength={1200}
+            disabled={!chat.available} rows={4} placeholder="Audience, brand colors, typography, sections to preserve…" />
+        </label>
+        <small>Private to your account. Kept across new chats and shared with the assistant.</small>
+        <button disabled={!chat.available} type="submit">Save preferences</button>
+      </form>
+    </details>
     <div className={styles.transcript} ref={transcript} aria-label="Conversation">
       {!chat.messages.length && !chat.loading && !chat.error && <p className={styles.intro}>Describe a section, ask for a form, or have me pick a photo from your site gallery.</p>}
       {chat.messages.map(message => <article key={message.id} data-role={message.role}>

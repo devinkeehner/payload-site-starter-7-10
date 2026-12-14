@@ -7,7 +7,7 @@ import { isSameOriginDraftRequest, NativeDraftError } from '@/lib/live-editor/em
 import { editorFailure } from '@/lib/live-editor/emailHttp'
 import { getDraftResourceOptions, uploadDraftMedia } from '@/lib/live-editor/emailService'
 import { getEditorPage, loadEditorPage, saveEditorPage, listPageSections, savePageSection } from '@/lib/live-editor/pageService'
-import { allowDesignChatRun, readDesignChatRequest, readDesignChatReset, readDesignToolResult, streamDesignChat } from '@/lib/live-editor/designChatService'
+import { allowDesignChatRun, readDesignChatRequest, readDesignChatReset, readDesignPreferences, readDesignToolResult, streamDesignChat } from '@/lib/live-editor/designChatService'
 import { readDesignSitePreview, readSitePreviewSnapshot, stageDesignSitePreview } from '@/lib/live-editor/designSitePreview'
 import { designChatScope, designChatStore } from '@/lib/live-editor/designChatStore'
 import { generatePreviewPath } from '@/lib/utilities/generatePreviewPath'
@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: Context) {
     const { id, action } = await params
     const operation = action?.join('/')
     const isPreview = operation === 'preview' || operation === 'design-chat/preview'
-    if (!isPreview && operation !== 'resources' && operation !== 'media' && operation !== 'sections' && operation !== 'design-chat' && operation !== 'design-chat/tool' && operation !== 'design-chat/reset') return new Response(null, { status: 404, headers })
+    if (!isPreview && operation !== 'resources' && operation !== 'media' && operation !== 'sections' && operation !== 'design-chat' && operation !== 'design-chat/tool' && operation !== 'design-chat/preferences' && operation !== 'design-chat/reset') return new Response(null, { status: 404, headers })
     const req = await payloadRequest(request)
     const page = await loadEditorPage(req, id, isPreview ? 1 : 0)
     if(operation==='resources'){
@@ -96,6 +96,10 @@ export async function POST(request: Request, { params }: Context) {
       if (operation === 'design-chat/tool') {
         await store.finishTool(await readDesignToolResult(request))
         return new Response(null, { status: 204, headers })
+      }
+      if (operation === 'design-chat/preferences') {
+        const { chatId, preferences } = await readDesignPreferences(request)
+        return Response.json(await store.savePreferences(chatId, preferences), { headers })
       }
       if (operation === 'design-chat/reset') {
         const { chatId } = await readDesignChatReset(request)

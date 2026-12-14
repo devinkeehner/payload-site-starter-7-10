@@ -295,7 +295,8 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
         { boxShadow: border, offset: 0.25 }, { boxShadow: border, offset: 0.8 },
         { boxShadow: 'inset 0 0 0 0 transparent' },
       ], { duration: 410, easing: 'ease-out' })
-      return block.getAttribute('aria-label')?.split(': ').at(-1) || undefined
+      const section = block.closest('[data-unsteady-block-type="composableSection"]') ?? block
+      return { label: block.getAttribute('aria-label')?.split(': ').at(-1), heading: section.querySelector('h1,h2,h3,h4')?.textContent?.trim().slice(0,180) }
     },
     capture: (input, signal) => captureDesignCanvas({ container: scroller.current, input, setWidth, readRevision: () => getCurrent().revision, signal }),
   })

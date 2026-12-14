@@ -156,3 +156,28 @@
     position: static;
   }
 }
+
+.cards[data-density="compact"] button {
+  gap: .4rem;
+  padding: .85rem;
+  min-height: 44px;
+}
+.cards[data-density="compact"] button img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.cards[data-density="roomy"] button {
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  gap: .9rem;
+}
+.cards[data-shape="round"] button { border-radius: 1.15rem; }
+.cards[data-shape="square"] button { border-radius: 0; }
+.cards[data-accent="navy"] { --choice-accent: #000042; }
+.cards[data-accent="red"] { --choice-accent: #a71e22; }
+.cards[data-accent] button:is(:hover, [aria-pressed="true"]) {
+  background: var(--choice-accent, #173767);
+  border-color: var(--choice-accent, #173767);
+  color: white;
+}
+.cards button:focus-visible { outline: 3px solid #345aa8; outline-offset: 3px; }
