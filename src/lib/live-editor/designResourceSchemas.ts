@@ -57,7 +57,9 @@ export const generateImage = z.strictObject({
   alt: shortText,
   size: z.enum(['1024x1024', '1536x1024', '1024x1536']),
 })
+export const remoteImage=z.strictObject({url:z.string().max(2048).url(),alt:shortText})
 export const designResourceDefinitions = [
+ {name:'live_editor_import_image',title:'Importing approved artwork',schema:remoteImage,description:'Import an approved public HTTPS image directly into this site media library. Direct PNG, JPEG, WebP or SVG only, no redirects. SVG is rasterized. Returns mediaId for sectionImage.'},
   {
     name: 'live_editor_edit_form',
     title: 'Editing a shared form',

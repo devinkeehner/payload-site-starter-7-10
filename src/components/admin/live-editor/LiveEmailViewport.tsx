@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
+import {ExperienceProvider} from '@/components/blocks/composable-section/ExperienceState'
 import { createPortal } from 'react-dom'
 import type { LiveEditorKind } from './editorVariants'
 import styles from './live-editor.module.css'
@@ -110,7 +111,7 @@ export function LiveEmailViewport({ children, kind, mobile, theme }: {
     />
     {readyMount && createPortal(
       <div className={styles.editor} data-unsteady-frame-root data-unsteady-theme={theme} data-theme={theme}
-        style={{ height: 'auto', minHeight: '100vh', overflow: 'visible', display: 'block', background: 'transparent' }}>{children}</div>,
+        style={{ height: 'auto', minHeight: '100vh', overflow: 'visible', display: 'block', background: 'transparent' }}><ExperienceProvider>{children}</ExperienceProvider></div>,
       readyMount,
     )}
   </>

@@ -1,3 +1,4 @@
+import { Condition } from './ExperienceState'
 import { Reveal } from './Reveal'
 import { Fragment, type CSSProperties, type ReactNode } from 'react'
 
@@ -5,6 +6,24 @@ const tags = ['div', 'header', 'aside', 'section', 'footer'] as const
 type DesignTag = (typeof tags)[number]
 
 export const properties = [
+  'whiteSpace',
+  'textDecoration',
+  'fontStyle',
+  'fontVariantNumeric',
+  'wordBreak',
+  'textWrap',
+  'flexBasis',
+  'flexGrow',
+  'flexShrink',
+  'scrollMarginTop',
+  'listStyleType',
+  'borderStyle',
+  'borderWidth',
+  'borderColor',
+  'outlineOffset',
+  'columnCount',
+  'columnWidth',
+  'breakInside',
   'backgroundImage',
   'backgroundPosition',
   'backgroundSize',
@@ -94,6 +113,12 @@ const responsiveDefaults: Record<(typeof properties)[number], string> = {
 type ResponsiveStyles = Partial<Record<'mobile' | 'tablet', DesignStyle>>
 
 export type DesignNode = {
+  when?: {
+    channel: string
+    test: 'selected' | 'any' | 'empty' | 'review' | 'atLeast'
+    choice?: string
+    threshold?: number
+  }
   hover?: DesignStyle
   animation?: {
     effect: 'fadeUp' | 'fade' | 'zoom' | 'slide'
@@ -214,6 +239,7 @@ export function parseDesignLayout(input: unknown): DesignNode {
             'children',
             'anchor',
             'hover',
+            'when',
             'animation',
           ].includes(key),
       )
@@ -221,6 +247,22 @@ export function parseDesignLayout(input: unknown): DesignNode {
       throw new Error('Use tag, field, style, responsive, children or anchor on a design node.')
     }
     const node: DesignNode = {}
+    if (value.when !== undefined) {
+      const w = value.when
+      if (
+        !record(w) ||
+        typeof w.channel !== 'string' ||
+        !w.channel.trim() ||
+        w.channel.length > 64 ||
+        typeof w.test !== 'string' ||
+        !['selected', 'any', 'empty', 'review', 'atLeast'].includes(w.test) ||
+        (w.test === 'selected' && typeof w.choice !== 'string') ||
+        (w.test === 'atLeast' && !Number.isFinite(w.threshold)) ||
+        Object.keys(w).some((k) => !['channel', 'test', 'choice', 'threshold'].includes(k))
+      )
+        throw new Error('Use a named channel and a valid visibility condition.')
+      node.when = w as DesignNode['when']
+    }
     if (value.hover !== undefined) node.hover = parseDesignStyle(value.hover)
     if (value.animation !== undefined) {
       const a = value.animation
@@ -367,6 +409,14 @@ export function DesignedSection({
   }
   const unused = new Set(blocks.keys())
   function render(node: DesignNode, path: number[], siblingCount: number): ReactNode {
+    if (node.when && !nodeControls) {
+      const { when, ...visible } = node
+      return (
+        <Condition key={designNodeKey(node)} when={when}>
+          {render(visible, path, siblingCount)}
+        </Condition>
+      )
+    }
     const { gridTemplateColumns, ...style } = node.style ?? {}
     const css = {
       ...style,
@@ -412,6 +462,8 @@ export function DesignedSection({
           key={node.field}
           id={anchor}
           className={classNames}
+          data-design-name={node.field}
+          data-design-id={blockId == null ? undefined : String(blockId)}
           data-designed-field
           data-design-responsive={node.responsive ? true : undefined}
           style={css}

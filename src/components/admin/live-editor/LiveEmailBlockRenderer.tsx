@@ -88,7 +88,7 @@ export function LiveEmailBlockRenderer({ block, schemas, kind, insideRow, render
       return <SectionElement block={block} editing resolveMedia={resolveMedia}
         text={name => renderText(block, name, [name], 'plain', name === 'text' ? schema.label : name)}
         richText={schema.fields.some(field => field.name === 'body') ? renderText(block, 'body', ['body'], 'native', 'Body') : undefined}
-        form={blockType === 'sectionForm' && block.form ? <LinkedFormPreview value={block.form}/> : undefined}>
+        form={blockType === 'sectionForm' && block.form ? <LinkedFormPreview value={block.form} placement={block}/> : undefined}>
         {block.blockType === PAGE_SECTION && block.design != null && Array.isArray(block.children)
           ? <DesignedSection layout={block.design} blocks={block.children} renderField={renderDesignField} nodeControls={designNodeControls}
               className={sectionStyles.designNode} gridClassName={sectionStyles.designGrid} />

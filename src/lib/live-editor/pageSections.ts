@@ -248,7 +248,9 @@ export function buildPageSection(input: unknown, schemas: readonly PuckBlockSche
           for (const [key, value] of Object.entries(row)) {
             const member = rowFields.find(candidate => candidate.name === key)
             if (!member) throw new Error(`Unknown field ${key} in ${field.label}.`)
-            const valid = (member.type === 'number' && typeof value === 'number' && Number.isFinite(value) &&
+            if(key==='youtubeUrl' && value && !sectionYouTubeEmbed(value))throw new Error('Use a valid YouTube video URL.')
+            if(key==='url' && value && (typeof value!=='string'||!safeSectionURL(value)))throw new Error('Use a safe destination.')
+            const valid = (member.type==='upload'&&typeof value==='string'&&/^[a-z\d_-]{1,128}$/i.test(value)) || (member.type === 'number' && typeof value === 'number' && Number.isFinite(value) &&
                 (member.min === undefined || value >= member.min)) ||
               (member.type === 'checkbox' && typeof value === 'boolean') ||
               (member.type === 'select' && member.options?.some(option => option.value === value)) ||

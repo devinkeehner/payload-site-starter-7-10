@@ -105,3 +105,27 @@ it('calculates only finite arithmetic on named inputs', () => {
   for (const formula of ['1/0', 'eval(3)', 'constructor', 'income.x', '-', '2**2'])
     expect(calculate(formula, vars)).toBeNull()
 })
+
+it('authorizes a native selector, playlist, chart, and conditional form in the same design',()=>{
+ const fields=[
+  {name:'pick',element:{blockType:'sectionChoices',channel:'budget',limit:'320000000',items:[{label:'Child credit',keyName:'credit',group:'child',value:'22500000',image:'img_1'}]}},
+  {name:'videos',element:{blockType:'sectionPlaylist',items:[{label:'Hearing',youtubeUrl:'https://youtu.be/123456789ab'}]}},
+  {name:'chart',element:{blockType:'sectionComparison',items:[{label:'FY26',category:'A',value:'27'}]}},
+  {name:'response',element:{blockType:'sectionForm',form:'form1',arrangement:'steps',fieldStyles:[{keyName:'first',span:'4',step:'Name'}]}},
+ ]
+ const build=(when:unknown)=>buildDesignedSection({title:'Test',fields,layout:{children:fields.map(({name})=>name==='response'?{field:name,when}:{field:name})}},schemas)
+ expect(build({channel:'budget',test:'review'}).children).toHaveLength(4)
+ expect(()=>build({channel:'budget',test:'arbitrary'})).toThrow()
+ expect(()=>build({channel:'budget',test:'selected'})).toThrow()
+ Object.assign(fields[1]!.element.items![0]!,{youtubeUrl:'javascript:alert(1)'})
+ expect(()=>build({channel:'budget',test:'review'})).toThrow()
+})
+it('shares layout review with Design and rejects stale repairs',async()=>{
+ const review=vi.fn(async()=>({fixes:[]}))
+ const tools=createUnsteadyAgentTools({getState:()=>({document:{collection:'pages',layout:[]},revision:4,schemas}),commit:vi.fn(),review})
+ const tool=tools.find(t=>t.name==='live_editor_review_layout')!
+ expect(designChatToolDefinitions.map(t=>t.name)).toContain(tool.name)
+ expect((await tool.execute({repair:true,expectedRevision:3})).isError).toBe(true)
+ expect(review).not.toHaveBeenCalled()
+ expect((await tool.execute({viewport:'mobile'})).structuredContent).toMatchObject({revision:4,repaired:false})
+})

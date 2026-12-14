@@ -3016,6 +3016,7 @@ export interface BudgetPlanFeatureBlock {
  */
 export interface PageComposableSection {
   title?: string | null;
+  pageTemplate?: ('site' | 'standalone' | 'noBanner' | 'noHeader' | 'noFooter') | null;
   facts?:
     | {
         label: string;
@@ -3045,6 +3046,12 @@ export interface PageComposableSection {
     | null;
   children?:
     | (
+        | PageSectionChoices
+        | PageSectionSelection
+        | PageSectionPlaylist
+        | PageSectionComparison
+        | PageSectionPanel
+        | PageSectionSlider
         | PageSectionAccordion
         | PageSectionTimeline
         | PageSectionFilter
@@ -3084,6 +3091,120 @@ export interface PageComposableSection {
   id?: string | null;
   blockName?: string | null;
   blockType: 'composableSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionChoices".
+ */
+export interface PageSectionChoices {
+  channel?: string | null;
+  title?: string | null;
+  limit?: string | null;
+  action?: string | null;
+  url?: string | null;
+  format?: ('dollars' | 'number') | null;
+  mode?: ('multiple' | 'single') | null;
+  items?:
+    | {
+        label: string;
+        detail?: string | null;
+        category?: string | null;
+        value?: string | null;
+        group?: string | null;
+        keyName?: string | null;
+        image?: (string | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionChoices';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionSelection".
+ */
+export interface PageSectionSelection {
+  channel?: string | null;
+  title?: string | null;
+  mode?: ('total' | 'balance' | 'count' | 'list') | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionSelection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionPlaylist".
+ */
+export interface PageSectionPlaylist {
+  title?: string | null;
+  items?:
+    | {
+        label: string;
+        youtubeUrl?: string | null;
+        detail?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionPlaylist';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionComparison".
+ */
+export interface PageSectionComparison {
+  title?: string | null;
+  unit?: string | null;
+  items?:
+    | {
+        label: string;
+        category?: string | null;
+        value?: string | null;
+        color?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionComparison';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionPanel".
+ */
+export interface PageSectionPanel {
+  title?: string | null;
+  detail?: string | null;
+  mode?: ('dialog' | 'drawer' | 'popover' | 'tooltip' | 'command' | 'carousel' | 'toggle') | null;
+  items?:
+    | {
+        label: string;
+        detail?: string | null;
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionPanel';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionSlider".
+ */
+export interface PageSectionSlider {
+  title?: string | null;
+  min?: string | null;
+  max?: string | null;
+  value?: string | null;
+  step?: string | null;
+  suffix?: string | null;
+  channel?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionSlider';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3141,10 +3262,14 @@ export interface PageSectionFilter {
  * via the `definition` "PageSectionNavigation".
  */
 export interface PageSectionNavigation {
+  title?: string | null;
+  placement?: ('sticky' | 'inline' | 'floating') | null;
   items?:
     | {
         label: string;
         anchor?: string | null;
+        category?: string | null;
+        url?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -3334,6 +3459,9 @@ export interface PageSectionText {
 export interface PageSectionImage {
   image?: (string | null) | Media;
   caption?: string | null;
+  fit?: ('cover' | 'contain' | 'fill') | null;
+  focusX?: string | null;
+  focusY?: string | null;
   placeholder?: string | null;
   ratio?: ('original' | '16/9' | '4/3' | '1/1' | '3/4' | '21/9') | null;
   backdrop?: string | null;
@@ -3517,6 +3645,9 @@ export interface PageSectionDivider {
  */
 export interface PageSectionForm {
   form?: (string | null) | Form;
+  arrangement?: ('site' | 'inline' | 'steps') | null;
+  submitLabel?: string | null;
+  submitAlign?: ('site' | 'left' | 'center' | 'right') | null;
   appearance?: ('site' | 'outline' | 'soft' | 'underline') | null;
   accent?: string | null;
   buttonText?: string | null;
@@ -3529,7 +3660,28 @@ export interface PageSectionForm {
   fieldStyles?:
     | {
         keyName: string;
-        span?: ('site' | 'full' | 'half' | 'third' | 'two-thirds') | null;
+        span?:
+          | (
+              | 'site'
+              | 'full'
+              | 'half'
+              | 'third'
+              | 'two-thirds'
+              | '1'
+              | '2'
+              | '3'
+              | '4'
+              | '5'
+              | '6'
+              | '7'
+              | '8'
+              | '9'
+              | '10'
+              | '11'
+              | '12'
+            )
+          | null;
+        step?: string | null;
         surface?: string | null;
         labelColor?: string | null;
         ink?: string | null;
@@ -3570,6 +3722,12 @@ export interface PageSectionBarChart {
 export interface PageSectionCard {
   children?:
     | (
+        | PageSectionChoices
+        | PageSectionSelection
+        | PageSectionPlaylist
+        | PageSectionComparison
+        | PageSectionPanel
+        | PageSectionSlider
         | PageSectionAccordion
         | PageSectionTimeline
         | PageSectionFilter
@@ -3612,6 +3770,12 @@ export interface PageSectionCard {
 export interface PageSectionStack {
   children?:
     | (
+        | PageSectionChoices
+        | PageSectionSelection
+        | PageSectionPlaylist
+        | PageSectionComparison
+        | PageSectionPanel
+        | PageSectionSlider
         | PageSectionAccordion
         | PageSectionTimeline
         | PageSectionFilter
@@ -3666,6 +3830,12 @@ export interface PageSectionColumns {
 export interface PageSectionColumn {
   children?:
     | (
+        | PageSectionChoices
+        | PageSectionSelection
+        | PageSectionPlaylist
+        | PageSectionComparison
+        | PageSectionPanel
+        | PageSectionSlider
         | PageSectionAccordion
         | PageSectionTimeline
         | PageSectionFilter
@@ -3711,6 +3881,12 @@ export interface PageSectionGrid {
   variant?: ('two' | 'three' | 'four') | null;
   children?:
     | (
+        | PageSectionChoices
+        | PageSectionSelection
+        | PageSectionPlaylist
+        | PageSectionComparison
+        | PageSectionPanel
+        | PageSectionSlider
         | PageSectionAccordion
         | PageSectionTimeline
         | PageSectionFilter
@@ -3766,6 +3942,12 @@ export interface PageSectionTabPanel {
   title?: string | null;
   children?:
     | (
+        | PageSectionChoices
+        | PageSectionSelection
+        | PageSectionPlaylist
+        | PageSectionComparison
+        | PageSectionPanel
+        | PageSectionSlider
         | PageSectionAccordion
         | PageSectionTimeline
         | PageSectionFilter
@@ -6356,6 +6538,7 @@ export interface BudgetPlanFeatureBlockSelect<T extends boolean = true> {
  */
 export interface PageComposableSectionSelect<T extends boolean = true> {
   title?: T;
+  pageTemplate?: T;
   facts?:
     | T
     | {
@@ -6370,6 +6553,12 @@ export interface PageComposableSectionSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionChoices?: T | PageSectionChoicesSelect<T>;
+        sectionSelection?: T | PageSectionSelectionSelect<T>;
+        sectionPlaylist?: T | PageSectionPlaylistSelect<T>;
+        sectionComparison?: T | PageSectionComparisonSelect<T>;
+        sectionPanel?: T | PageSectionPanelSelect<T>;
+        sectionSlider?: T | PageSectionSliderSelect<T>;
         sectionAccordion?: T | PageSectionAccordionSelect<T>;
         sectionTimeline?: T | PageSectionTimelineSelect<T>;
         sectionFilter?: T | PageSectionFilterSelect<T>;
@@ -6405,6 +6594,114 @@ export interface PageComposableSectionSelect<T extends boolean = true> {
         sectionGrid?: T | PageSectionGridSelect<T>;
         sectionTabs?: T | PageSectionTabsSelect<T>;
       };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionChoices_select".
+ */
+export interface PageSectionChoicesSelect<T extends boolean = true> {
+  channel?: T;
+  title?: T;
+  limit?: T;
+  action?: T;
+  url?: T;
+  format?: T;
+  mode?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        detail?: T;
+        category?: T;
+        value?: T;
+        group?: T;
+        keyName?: T;
+        image?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionSelection_select".
+ */
+export interface PageSectionSelectionSelect<T extends boolean = true> {
+  channel?: T;
+  title?: T;
+  mode?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionPlaylist_select".
+ */
+export interface PageSectionPlaylistSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        youtubeUrl?: T;
+        detail?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionComparison_select".
+ */
+export interface PageSectionComparisonSelect<T extends boolean = true> {
+  title?: T;
+  unit?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        category?: T;
+        value?: T;
+        color?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionPanel_select".
+ */
+export interface PageSectionPanelSelect<T extends boolean = true> {
+  title?: T;
+  detail?: T;
+  mode?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        detail?: T;
+        url?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionSlider_select".
+ */
+export interface PageSectionSliderSelect<T extends boolean = true> {
+  title?: T;
+  min?: T;
+  max?: T;
+  value?: T;
+  step?: T;
+  suffix?: T;
+  channel?: T;
   id?: T;
   blockName?: T;
 }
@@ -6461,11 +6758,15 @@ export interface PageSectionFilterSelect<T extends boolean = true> {
  * via the `definition` "PageSectionNavigation_select".
  */
 export interface PageSectionNavigationSelect<T extends boolean = true> {
+  title?: T;
+  placement?: T;
   items?:
     | T
     | {
         label?: T;
         anchor?: T;
+        category?: T;
+        url?: T;
         id?: T;
       };
   id?: T;
@@ -6628,6 +6929,9 @@ export interface PageSectionTextSelect<T extends boolean = true> {
 export interface PageSectionImageSelect<T extends boolean = true> {
   image?: T;
   caption?: T;
+  fit?: T;
+  focusX?: T;
+  focusY?: T;
   placeholder?: T;
   ratio?: T;
   backdrop?: T;
@@ -6754,6 +7058,9 @@ export interface PageSectionDividerSelect<T extends boolean = true> {
  */
 export interface PageSectionFormSelect<T extends boolean = true> {
   form?: T;
+  arrangement?: T;
+  submitLabel?: T;
+  submitAlign?: T;
   appearance?: T;
   accent?: T;
   buttonText?: T;
@@ -6768,6 +7075,7 @@ export interface PageSectionFormSelect<T extends boolean = true> {
     | {
         keyName?: T;
         span?: T;
+        step?: T;
         surface?: T;
         labelColor?: T;
         ink?: T;
@@ -6806,6 +7114,12 @@ export interface PageSectionCardSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionChoices?: T | PageSectionChoicesSelect<T>;
+        sectionSelection?: T | PageSectionSelectionSelect<T>;
+        sectionPlaylist?: T | PageSectionPlaylistSelect<T>;
+        sectionComparison?: T | PageSectionComparisonSelect<T>;
+        sectionPanel?: T | PageSectionPanelSelect<T>;
+        sectionSlider?: T | PageSectionSliderSelect<T>;
         sectionAccordion?: T | PageSectionAccordionSelect<T>;
         sectionTimeline?: T | PageSectionTimelineSelect<T>;
         sectionFilter?: T | PageSectionFilterSelect<T>;
@@ -6847,6 +7161,12 @@ export interface PageSectionStackSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionChoices?: T | PageSectionChoicesSelect<T>;
+        sectionSelection?: T | PageSectionSelectionSelect<T>;
+        sectionPlaylist?: T | PageSectionPlaylistSelect<T>;
+        sectionComparison?: T | PageSectionComparisonSelect<T>;
+        sectionPanel?: T | PageSectionPanelSelect<T>;
+        sectionSlider?: T | PageSectionSliderSelect<T>;
         sectionAccordion?: T | PageSectionAccordionSelect<T>;
         sectionTimeline?: T | PageSectionTimelineSelect<T>;
         sectionFilter?: T | PageSectionFilterSelect<T>;
@@ -6903,6 +7223,12 @@ export interface PageSectionColumnSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionChoices?: T | PageSectionChoicesSelect<T>;
+        sectionSelection?: T | PageSectionSelectionSelect<T>;
+        sectionPlaylist?: T | PageSectionPlaylistSelect<T>;
+        sectionComparison?: T | PageSectionComparisonSelect<T>;
+        sectionPanel?: T | PageSectionPanelSelect<T>;
+        sectionSlider?: T | PageSectionSliderSelect<T>;
         sectionAccordion?: T | PageSectionAccordionSelect<T>;
         sectionTimeline?: T | PageSectionTimelineSelect<T>;
         sectionFilter?: T | PageSectionFilterSelect<T>;
@@ -6947,6 +7273,12 @@ export interface PageSectionGridSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionChoices?: T | PageSectionChoicesSelect<T>;
+        sectionSelection?: T | PageSectionSelectionSelect<T>;
+        sectionPlaylist?: T | PageSectionPlaylistSelect<T>;
+        sectionComparison?: T | PageSectionComparisonSelect<T>;
+        sectionPanel?: T | PageSectionPanelSelect<T>;
+        sectionSlider?: T | PageSectionSliderSelect<T>;
         sectionAccordion?: T | PageSectionAccordionSelect<T>;
         sectionTimeline?: T | PageSectionTimelineSelect<T>;
         sectionFilter?: T | PageSectionFilterSelect<T>;
@@ -7004,6 +7336,12 @@ export interface PageSectionTabPanelSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionChoices?: T | PageSectionChoicesSelect<T>;
+        sectionSelection?: T | PageSectionSelectionSelect<T>;
+        sectionPlaylist?: T | PageSectionPlaylistSelect<T>;
+        sectionComparison?: T | PageSectionComparisonSelect<T>;
+        sectionPanel?: T | PageSectionPanelSelect<T>;
+        sectionSlider?: T | PageSectionSliderSelect<T>;
         sectionAccordion?: T | PageSectionAccordionSelect<T>;
         sectionTimeline?: T | PageSectionTimelineSelect<T>;
         sectionFilter?: T | PageSectionFilterSelect<T>;

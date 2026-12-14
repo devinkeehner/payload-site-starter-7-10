@@ -64,7 +64,7 @@ export function designDiagnostics(container:HTMLElement|null){
     const x=c/255
     return sum+([.2126,.7152,.0722][i]??0)*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
  },0)
- return {width:win.innerWidth,blocks:Array.from(mount.querySelectorAll<HTMLElement>('[data-unsteady-block]')).slice(0,120).map(el=>{
+ return {width:win.innerWidth,blocks:Array.from(mount.querySelectorAll<HTMLElement>('[data-unsteady-block]')).slice(0,500).map(el=>{
    const rect=el.getBoundingClientRect(),node=el.querySelector('p,h2,h3,h4,a,label')??el
    const style=win.getComputedStyle(node)
    let parent:Element|null=node,bg=''

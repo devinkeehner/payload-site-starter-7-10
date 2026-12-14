@@ -13,6 +13,7 @@ export type UnsteadyAgentBinding = {
   getState: () => EditorAgentState
   /** Apply through the editor's normal undo history and synchronously update its state ref. */
   commit: (result: EditorCommandResult) => void
+  review?:(viewport:string,signal:AbortSignal,reference?:string)=>Promise<{fixes:unknown[]}>
   diagnostics?:()=>unknown
   resource?: (name:string,args:unknown,signal?:AbortSignal)=>Promise<unknown>
   searchMedia?: (kind: 'image' | 'video' | 'document', query: string) => Promise<unknown>
@@ -261,6 +262,8 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
         content:'Use short descriptive refs. Pin named controls with plain labels for frequently changed facts, deadlines, links, images and chart rows. Other content is automatically grouped. For repeated content define facts:[{keyName:"deadline",label:"Application deadline",value:"June 1"}] once on a section, then use {{page.deadline}} across sections. Use {{ref}} in plain headings and labels to reuse a named text field. Redesign with the same refs.',
         images:'Use <wg-image ref="cover" placeholder="Town hall" ratio="16/9" backdrop="#E2E8F0" ink="#334155"/> until an image ID is assigned.',
         forms:'Find or create, then bind sectionForm.form to the returned formId. Editing a shared form affects all embeds. Style this placement with appearance, density, radius, accent, buttonWidth, surface, ink, labelColor, buttonText and fieldStyles rows keyed by keyName from find_forms. Read the schema first.',
+        experiences:'sectionChoices rows use label, keyName, group for mutually exclusive choices, value, category, detail, image. Set a limit and unique channel. sectionSlider can also publish to a channel. sectionSelection displays total, balance, count or list. Add when:{channel,test,choice?,threshold?} on a layout node to reveal content or a form. Tests are any, empty, selected (by choice key), review, atLeast. Never put the publisher inside its own condition. The editor keeps conditional content editable. Check behavior in site preview.',
+        components:'Use sectionComparison for synchronized grouped chart/table (label is period, category is series), sectionPlaylist for YouTube, sectionPanel for dialog/drawer/popover/tooltip/command/carousel/toggle, sectionNavigation for sticky, inline or floating menus. Set pageTemplate via set_field on the first composableSection: site, standalone, noBanner, noHeader or noFooter. Use sectionForm arrangement inline/steps, submitLabel, submitAlign and fieldStyles.step or span 1–12. sectionImage supports fit, focusX and focusY percentages. Import approved public originals with live_editor_import_image.',
         widgets:'Read section element schemas for native interactive elements. Use calculator expressions with named numeric inputs, parentheses and + - * /. Use sectionVector for bounded path diagrams. No scripts or external CSS.'
       }))
     },{
@@ -283,6 +286,21 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
           minimumRevision=revision
         }
         return {revision:document===current.document?current.revision:minimumRevision,ids}
+      })
+    })
+    if(binding.review)tools.push({
+      name:'live_editor_review_layout',title:'Compare canvas and website',description:'Compare designed field dimensions and overflow in editor and website. Optionally provide a user-approved public reference URL for a top-of-page image difference score (desktop/mobile). Set repair=true with expectedRevision for one undoable repair of collapsed fields. Check again afterward.',
+      annotations:{...read,readOnlyHint:false,untrustedContentHint:true},inputSchema:inputSchema({viewport:{enum:['desktop','tablet','mobile']},reference:{type:'string',maxLength:2048},repair:{type:'boolean'},expectedRevision:revisionSchema}),
+      execute:execute(async(value,signal)=>{
+        const input=z.strictObject({viewport:z.enum(['desktop','tablet','mobile']).optional(),reference:z.string().max(2048).url().optional(),repair:z.boolean().optional(),expectedRevision:z.number().int().optional()}).parse(value)
+        const current=stateNow()
+        if(input.repair&&input.expectedRevision!==current.revision)throw new Error('Read the current revision before requesting repairs.')
+        const result=await binding.review!(input.viewport||'desktop',signal??new AbortController().signal,input.reference)
+        if(stateNow().revision!==current.revision)throw new Error('The draft changed during review.')
+        let document=current.document
+        if(input.repair)for(const fix of result.fixes)document=applyEditorCommand(document,fix,{...current,expectedRevision:current.revision}).document
+        if(document!==current.document){minimumRevision=current.revision+1;binding.commit({document,revision:minimumRevision,selectedId:null})}
+        return {...result,revision:document===current.document?current.revision:minimumRevision,repaired:document!==current.document}
       })
     })
     if(binding.diagnostics)tools.push({name:'live_editor_diagnostics',title:'Inspect layout and legibility',description:'Read canvas element sizes, text colors, typography, contrast estimates and overflow. Use the site preview for final review.',annotations:{...read,untrustedContentHint:true},inputSchema:inputSchema({}),execute:execute(()=>binding.diagnostics!())})

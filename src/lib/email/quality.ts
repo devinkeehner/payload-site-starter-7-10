@@ -289,9 +289,9 @@ function isRedirectStatus(status: number) {
   return [301, 302, 303, 307, 308].includes(status)
 }
 
-async function prepareRemoteDestination(
+export async function prepareRemoteDestination(
   url: URL,
-  resolve: NonNullable<RemoteLinkCheckDependencies['resolve']>,
+  resolve: NonNullable<RemoteLinkCheckDependencies["resolve"]> = resolveHostname,
 ) {
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Remote check skipped: unsupported redirect protocol.')
   if (url.username || url.password) throw new Error('Remote check skipped: URLs containing credentials are not allowed.')

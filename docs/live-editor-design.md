@@ -47,3 +47,40 @@ Use `live_editor_batch` for up to 24 local commands in one undo step. A failed c
 Deploy the matching public renderer before enabling the CMS changes. Existing layouts do not acquire new shared values until authored. The assistant requests gpt-6.3-astra with high reasoning and priority service. Verify account availability before rollout. Image generation uses OPENAI_API_KEY and optionally DESIGN_IMAGE_MODEL. Generating and uploading images writes to the current site's library. No keys are needed for placeholders.
 
 The map uses a [generalized Connecticut state outline](https://github.com/PublicaMundi/MappingAPI/blob/master/data/geojson/us-states.json). Add latitude and longitude to each location. It is not a district boundary or address lookup.
+
+## Interactive layouts
+
+Set pageTemplate on the first composable section with set_field. Choose standalone for a microsite with its own navigation. Use noBanner, noHeader or noFooter to omit just one part of the site template. Other pages retain site defaults. Keep sticky sectionNavigation in its own section. Group related links with category. Use floating for a compact call to action.
+
+Use a distinct channel name per sectionChoices or sectionSlider. Results and conditional nodes can read that channel across the page. Selection state lasts for this visit. Review only reveals follow-up content. It does not transmit the choices or submit a form.
+
+```json
+{
+  "title":"Budget allocation",
+  "layout":{"tag":"section","children":[
+    {"field":"options"},
+    {"field":"remaining"},
+    {"field":"summary","when":{"channel":"relief","test":"review"}}
+  ]},
+  "fields":[
+    {"name":"options","element":{"blockType":"sectionChoices","title":"Choose tax relief","channel":"relief","limit":"320000000","items":[
+      {"keyName":"small","label":"$1K child deduction","category":"Income","group":"child","value":"22500000"},
+      {"keyName":"large","label":"$2K child deduction","category":"Income","group":"child","value":"45000000"}
+    ]}},
+    {"name":"remaining","element":{"blockType":"sectionSelection","channel":"relief","title":"Remaining","mode":"balance"}},
+    {"name":"summary","element":{"blockType":"sectionSelection","channel":"relief","title":"Your plan","mode":"list"}}
+  ],
+  "controls":[
+    {"label":"Budget","target":{"block":"options","field":"limit"}},
+    {"label":"Deductions","target":{"block":"options","field":"items","rowFields":["label","value"]}}
+  ]
+}
+```
+
+Keep choice keys unique and stable. A shared group replaces the prior choice in that group. Other visibility tests include any, empty, selected with choice, and atLeast with a numeric threshold. Keep the control outside the conditional region. The editor exposes hidden content for editing. Check interactions in the website preview.
+
+Use sectionPlaylist for YouTube clips, sectionComparison for a chart and table built from the same figures, and sectionPanel for a dialog, drawer, popover, tooltip, command list, carousel or toggle. Use a unique period and series pair in each chart row. Use sectionForm with arrangement inline or steps. The fieldStyles rows can set span from 1 through 12 and a step label. Steps follow first appearance in the form. Use submitLabel and submitAlign on the placement.
+
+Use live_editor_import_image for approved public HTTPS images. Direct links only. SVGs become PNGs. Use sectionImage fit and focusX/focusY percentages with a ratio or background.
+
+Run live_editor_review_layout on desktop and mobile. It reports field dimensions and overflow. Optional repair with expectedRevision applies up to 24 collapsed-field width fixes as one undo step. Recheck in both views. For a public reference, configure DESIGN_REFERENCE_CAPTURE_URL and DESIGN_REFERENCE_CAPTURE_TOKEN. The remote service receives the reference URL and viewport only. The CMS compares the top screenshots locally. A low color difference does not establish that text, links or interactions match.

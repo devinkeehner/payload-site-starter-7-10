@@ -82,7 +82,77 @@ const imageField = (name: string, label: string): Field => ({
   type: 'upload',
   relationTo: 'media',
 })
+const channel = () => text('channel', 'Shared selection name', 64)
 const leaves = [
+  name('sectionChoices', 'Selectable cards', [
+    channel(),
+    text('title', 'Heading'),
+    text('limit', 'Maximum total'),
+    text('action', 'Review button'),
+    url(),
+    select('format', 'Units', ['dollars', 'number']),
+    select('mode', 'Selection', ['multiple', 'single']),
+    rows(
+      'Choices',
+      [
+        label(),
+        detail(),
+        text('category', 'Category'),
+        text('value', 'Amount'),
+        text('group', 'Mutually exclusive group'),
+        text('keyName', 'Choice key', 64),
+        imageField('image', 'Illustration'),
+      ],
+      50,
+    ),
+  ]),
+  name('sectionSelection', 'Live result', [
+    channel(),
+    text('title', 'Label'),
+    select('mode', 'Display', ['total', 'balance', 'count', 'list']),
+  ]),
+  name('sectionPlaylist', 'Video playlist', [
+    text('title', 'Playlist name'),
+    rows('Videos', [label(), text('youtubeUrl', 'YouTube URL', 2048), detail()]),
+  ]),
+  name('sectionComparison', 'Grouped chart and data table', [
+    text('title', 'Heading'),
+    text('unit', 'Units'),
+    rows(
+      'Figures',
+      [
+        label(),
+        text('category', 'Series'),
+        text('value', 'Amount'),
+        text('color', 'Series color', 7),
+      ],
+      50,
+    ),
+  ]),
+  name('sectionPanel', 'Interactive panel', [
+    text('title', 'Trigger label'),
+    detail(),
+    select('mode', 'Presentation', [
+      'dialog',
+      'drawer',
+      'popover',
+      'tooltip',
+      'command',
+      'carousel',
+      'toggle',
+    ]),
+    rows('Items', [label(), detail(), url()]),
+  ]),
+  name('sectionSlider', 'Range slider', [
+    text('title', 'Label'),
+    text('min', 'Minimum'),
+    text('max', 'Maximum'),
+    text('value', 'Starting value'),
+    text('step', 'Increment'),
+    text('suffix', 'Unit'),
+    channel(),
+  ]),
+
   name('sectionAccordion', 'Questions and answers', [
     rows('Questions', [{ ...label(), label: 'Question' }, text('detail', 'Answer', 1600)]),
   ]),
@@ -93,7 +163,14 @@ const leaves = [
     rows('Cards', [label(), text('category', 'Category'), detail(), url()]),
   ]),
   name('sectionNavigation', 'Sticky jump links', [
-    rows('Destinations', [label(), text('anchor', 'Section anchor', 80)]),
+    text('title', 'Menu label'),
+    select('placement', 'Position', ['sticky', 'inline', 'floating']),
+    rows('Destinations', [
+      label(),
+      text('anchor', 'Section anchor', 80),
+      text('category', 'Dropdown group'),
+      url(),
+    ]),
   ]),
   name('sectionQuestion', 'Decision guide', [
     text('title', 'Question'),
@@ -164,6 +241,9 @@ const leaves = [
   name('sectionImage', 'Image', [
     { name: 'image', type: 'upload', relationTo: 'media' },
     text('caption', 'Caption'),
+    select('fit', 'Crop mode', ['cover', 'contain', 'fill']),
+    text('focusX', 'Horizontal focus (%)'),
+    text('focusY', 'Vertical focus (%)'),
     text('placeholder', 'Placeholder label (shown until you choose an image)'),
     select('ratio', 'Image shape', ['original', '16/9', '4/3', '1/1', '3/4', '21/9']),
     text('backdrop', 'Placeholder background hex', 7),
@@ -225,6 +305,9 @@ const leaves = [
   name('sectionDivider', 'Divider', []),
   name('sectionForm', 'Form', [
     { name: 'form', type: 'relationship', relationTo: 'forms' },
+    select('arrangement', 'Form layout', ['site', 'inline', 'steps']),
+    text('submitLabel', 'Custom submit text'),
+    select('submitAlign', 'Submit alignment', ['site', 'left', 'center', 'right']),
     select('appearance', 'Form style', ['site', 'outline', 'soft', 'underline']),
     text('accent', 'Button and focus color', 7),
     text('buttonText', 'Button text color', 7),
@@ -241,7 +324,15 @@ const leaves = [
       maxRows: 50,
       fields: [
         { ...text('keyName', 'Form field name'), required: true },
-        select('span', 'Desktop width', ['site', 'full', 'half', 'third', 'two-thirds']),
+        select('span', 'Desktop width', [
+          'site',
+          'full',
+          'half',
+          'third',
+          'two-thirds',
+          ...Array.from({ length: 12 }, (_, i) => String(i + 1)),
+        ]),
+        text('step', 'Step name'),
         text('surface', 'Input background', 7),
         text('labelColor', 'Label color', 7),
         text('ink', 'Input text', 7),
@@ -278,6 +369,13 @@ const tabs = name('sectionTabs', 'Tabs', [text('title', 'Tabs label', 80), child
 
 export const ComposableSectionConfig = name(PAGE_SECTION, 'Section', [
   text('title', 'Editor label'),
+  select('pageTemplate', 'Page template (first section only)', [
+    'site',
+    'standalone',
+    'noBanner',
+    'noHeader',
+    'noFooter',
+  ]),
   {
     name: 'facts',
     label: 'Shared page values',

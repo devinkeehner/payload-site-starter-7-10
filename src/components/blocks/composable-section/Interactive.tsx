@@ -166,16 +166,6 @@ export function Interactive({
           </div>
         </>
       )
-    case 'sectionNavigation':
-      return (
-        <nav aria-label="Section navigation">
-          {rows.map((r, i) => (
-            <a href={'#' + String(r.anchor || '').replace(/^#/, '')} key={i}>
-              {r.label}
-            </a>
-          ))}
-        </nav>
-      )
     case 'sectionCountdown':
       return (
         <div>

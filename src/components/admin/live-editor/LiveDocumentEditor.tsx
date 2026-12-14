@@ -17,6 +17,7 @@ import { LiveEmailBlockRenderer } from './LiveEmailBlockRenderer'
 import { LiveEmailInlineText } from './LiveEmailInlineText'
 import { LiveEmailFields } from './LiveEmailFields'
 import {readPageFacts,withFacts} from '@/components/blocks/composable-section/pageFacts'
+import {reviewLayout} from './layoutReview'
 import { designDiagnostics } from './previewNavigation'
 import { LiveSectionControls } from './LiveSectionControls'
 import { designSlotId, findUnsteadyCanvasElement, useUnsteadyDrag, type DesignPosition, type DragItem, type DropTarget } from './useUnsteadyDrag'
@@ -226,6 +227,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
 
   const agentBinding: UnsteadyAgentBinding = {
     ...(kind === 'page' ? {
+      review: (viewport,signal,reference)=>reviewLayout(scroller.current,apiURL,agentBinding,viewport,signal,reference),
       diagnostics:()=>designDiagnostics(scroller.current),
       resource: async (name,args,signal)=>{
         if(name==='live_editor_upload_image'){

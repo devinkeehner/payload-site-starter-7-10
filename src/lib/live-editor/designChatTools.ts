@@ -41,7 +41,7 @@ const unavailable = () => { throw new Error('Run this tool in the editor.') }
 export const designChatToolDefinitions = [
   ...createDesignChatTools({
     getState: () => ({ document: { collection: 'pages' }, schemas: [], revision: 0 }),
-    diagnostics: unavailable,
+    diagnostics: unavailable, review:unavailable,
     commit: unavailable,
     searchMedia: unavailable,
     undo: unavailable,

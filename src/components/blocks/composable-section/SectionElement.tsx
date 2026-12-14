@@ -1,3 +1,4 @@
+import { Experience } from './Experience'
 import { Interactive } from './Interactive'
 import type { CSSProperties, ReactNode } from 'react'
 import { safeSectionURL } from '@/lib/live-editor/pageSections'
@@ -33,6 +34,31 @@ export function SectionElement({
   form?: ReactNode
   editing?: boolean
 }) {
+  if (
+    [
+      'sectionChoices',
+      'sectionSelection',
+      'sectionSlider',
+      'sectionComparison',
+      'sectionPanel',
+      'sectionPlaylist',
+      'sectionNavigation',
+    ].includes(String(block.blockType))
+  ) {
+    const items = Array.isArray(block.items)
+      ? block.items
+          .filter((row) => row && typeof row === 'object')
+          .map((row) => ({
+            ...row,
+            picture: row.image ? resource(resolveMedia(row.image)).url : undefined,
+          }))
+      : []
+    return (
+      <div className={styles.experience} data-widget={String(block.blockType)}>
+        <Experience block={{ ...block, items }} />
+      </div>
+    )
+  }
   const caption = asText(block.caption)
   const columnCount = Array.isArray(block.children)
     ? Math.max(1, Math.min(4, block.children.length))
@@ -43,7 +69,6 @@ export function SectionElement({
     [
       'sectionAccordion',
       'sectionTimeline',
-      'sectionNavigation',
       'sectionFilter',
       'sectionQuestion',
       'sectionCalculator',
@@ -184,7 +209,11 @@ export function SectionElement({
                     inset: 0,
                     width: '100%',
                     height: '100%',
-                    objectFit: 'cover',
+                    objectFit:
+                      block.fit === 'contain' || block.fit === 'fill' ? block.fit : 'cover',
+                    objectPosition: [block.focusX, block.focusY]
+                      .map((v) => Math.min(100, Math.max(0, Number(v || 50) || 0)) + '%')
+                      .join(' '),
                     zIndex: -2,
                   }}
                 />
@@ -310,12 +339,16 @@ export function SectionElement({
           (k) => block[k] && block[k] !== 'site',
         ) &&
         !['surface', 'accent', 'labelColor', 'buttonText', 'ink'].some((k) => hex(block[k])) &&
+        (!block.arrangement || block.arrangement === 'site') &&
+        (!block.submitAlign || block.submitAlign === 'site') &&
         !(Array.isArray(block.fieldStyles) && block.fieldStyles.length)
       )
         return form ? <>{form}</> : placeholder('Select a form')
       return form ? (
         <div
           className={styles.formSkin}
+          data-layout={asText(block.arrangement)}
+          data-align={asText(block.submitAlign)}
           data-look={asText(block.appearance)}
           style={
             {

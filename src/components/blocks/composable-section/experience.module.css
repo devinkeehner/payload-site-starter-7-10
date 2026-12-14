@@ -1,0 +1,158 @@
+.stack,
+.cards,
+.film,
+.row {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+.cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.stack h3,
+.stack strong {
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+.stack progress,
+.stack input,
+.stack iframe,
+.film img {
+  display: block;
+  width: 100%;
+  accent-color: #173767;
+}
+.stack iframe,
+.film img {
+  aspect-ratio: 16/9;
+  border: 0;
+}
+.stack button,
+.modal button,
+.nav summary,
+.tip summary {
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  border: 1px solid #b8c6d7;
+  border-radius: 0.45rem;
+  background: white;
+  color: #121e40;
+}
+.stack button:hover,
+.stack button[aria-pressed='true'] {
+  color: #fff;
+  background: #173767;
+  border-color: #173767;
+}
+.stack button:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+.cards button {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.2rem;
+  align-content: start;
+  text-align: left;
+}
+.film {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8rem, 1fr);
+  overflow: auto;
+  padding: 4px;
+}
+.film button {
+  padding: 0.3rem;
+  font-size: 0.8rem;
+  text-align: left;
+}
+.scroll {
+  overflow: auto;
+}
+.scroll table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.scroll :is(th, td) {
+  padding: 0.8rem;
+  border-bottom: 1px solid #ccd4df;
+}
+.modal {
+  margin: auto;
+  width: min(90vw, 32rem);
+  max-height: 85vh;
+  background: white;
+  color: #111b38;
+  border: 0;
+  border-radius: 0.75rem;
+  padding: 2rem;
+  overflow: auto;
+}
+.modal::backdrop {
+  background: #00042b88;
+}
+.modal[data-mode='drawer'] {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+.modal > div,
+.modal h3 {
+  margin-block: 1rem;
+}
+.modal a,
+.nav a {
+  font-weight: bold;
+  color: #000042;
+}
+.nav,
+.tip {
+  position: relative;
+}
+.nav > details {
+  display: none;
+}
+.nav details div,
+.tip > div {
+  position: absolute;
+  z-index: 5;
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 100%;
+  background: white;
+  color: #000042;
+  box-shadow: 0 6px 20px #0002;
+}
+.nav[data-placement='floating'] {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  max-width: 90vw;
+  padding: 0.8rem;
+  background: #ffd700;
+  z-index: 10;
+}
+.nav[data-placement='floating'] details div {
+  bottom: 100%;
+  right: 0;
+}
+@container (max-width:44rem) {
+  .nav > details {
+    display: block;
+  }
+  .nav > .row {
+    display: none;
+  }
+  .nav details div details div {
+    position: static;
+  }
+}

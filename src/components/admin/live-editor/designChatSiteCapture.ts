@@ -4,10 +4,10 @@ import { MAX_CHAT_IMAGE, type DesignToolCall } from '@/lib/live-editor/designCha
 
 export async function stageSitePreview(apiURL: string, { revision, document: draft }: EditorAgentState, signal?: AbortSignal, callId?: string) {
   const timeout = AbortSignal.timeout(12_000)
-  const response = await fetch(`${apiURL}/${callId ? 'design-chat/preview' : 'preview'}`, {
+  const response = await fetch(`${apiURL}/${callId ? 'design-chat/preview' : callId===''?'preview?capture=1':'preview'}`, {
     method: 'POST', credentials: 'same-origin', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ callId, layout: draft.layout ?? [], title: typeof draft.title === 'string' ? draft.title : undefined, revision }),
+    body: JSON.stringify({ callId:callId||undefined, layout: draft.layout ?? [], title: typeof draft.title === 'string' ? draft.title : undefined, revision }),
   })
   const result = await response.json().catch(() => null)
   if (!response.ok || typeof result?.url !== 'string') throw new Error(result?.error || 'The website preview could not start.')

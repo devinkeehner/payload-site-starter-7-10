@@ -67,17 +67,23 @@ export async function POST(request: Request, { params }: Context) {
     const page = await loadEditorPage(req, id, isPreview ? 1 : 0)
     if(operation==='resources'){
       const raw=await request.text()
-      if(raw.length>100000) throw new NativeDraftError('Resource request too large.')
+      if(raw.length>510000) throw new NativeDraftError('Resource request too large.')
       const {name,args}=JSON.parse(raw)
+      if(name==='live_editor_compare_reference'){
+        if(!allowDesignChatRun(String(req.user!.id)))throw new NativeDraftError('Try again later.')
+        const {compareReference}=await import('@/lib/live-editor/externalReferenceCapture')
+        return Response.json(await compareReference(args,request.signal),{headers})
+      }
+      if(raw.length>100000)throw new NativeDraftError('Resource request too large.')
       const def=designResourceDefinitions.find(d=>d.name===name)
       if(!def || !def.schema.safeParse(args).success) throw new NativeDraftError('Invalid site tool request.')
-      if(name==='live_editor_generate_image' && !allowDesignChatRun(String(req.user!.id))) throw new NativeDraftError('Try again later.')
+      if((name==='live_editor_generate_image'||name==='live_editor_import_image') && !allowDesignChatRun(String(req.user!.id))) throw new NativeDraftError('Try again later.')
       const result=await runDesignResource({req,tenantId:relationshipID(page.tenant)},name,args,request.signal)
       return Response.json(typeof result==='string'?JSON.parse(result):result,{headers})
     }
     if (operation === 'preview') {
       const input = await readSitePreviewSnapshot(request)
-      return Response.json(await stageDesignSitePreview(req, page, input, 'browser'), { headers })
+      return Response.json(await stageDesignSitePreview(req, page, input, new URL(request.url).searchParams.get('capture')==='1'?'capture':'browser'), { headers })
     }
     if (operation.startsWith('design-chat')) {
       const userId = String(req.user!.id)

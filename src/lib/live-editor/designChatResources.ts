@@ -10,7 +10,8 @@ import { NativeDraftError } from './emailDraft'
 import { createLexicalValueFromText, getPlainTextFromLexical } from './lexical'
 import { assertSiteLibraryAccess, browseSiteGallery } from './siteGallery'
 
-import { editForm, generateImage, gallery, newForm, searchForms } from './designResourceSchemas'
+import { importArtwork } from './importImage'
+import { remoteImage, editForm, generateImage, gallery, newForm, searchForms } from './designResourceSchemas'
 import { loadEditorForm, saveEditorForm } from './formService'
 import { formFieldsToEditorLayout } from './formDocument'
 export { designResourceDefinitions } from './designResourceSchemas'
@@ -178,6 +179,14 @@ export async function runDesignResource(
   signal?.throwIfAborted()
   if (name === 'live_editor_browse_gallery')
     return browseSiteGallery(req, tenantId, gallery.parse(args), signal)
+  if (name === 'live_editor_import_image') {
+    if (!canAccessCollection(req.user, 'media')) throw new LiveEditorAccessError('Media access required.', 403)
+    const {url,alt}=remoteImage.parse(args)
+    const data=await importArtwork(url,signal)
+    signal?.throwIfAborted()
+    const image=await req.payload.create({collection:'media',req,overrideAccess:false,data:{tenant:tenantId,alt},file:{data,mimetype:'image/png',size:data.length,name:'design-'+crypto.randomUUID()+'.png'}})
+    return JSON.stringify({mediaId:image.id,alt})
+  }
   if (name === 'live_editor_generate_image') {
     if (!canAccessCollection(req.user, 'media'))
       throw new LiveEditorAccessError('Media access required.', 403)
