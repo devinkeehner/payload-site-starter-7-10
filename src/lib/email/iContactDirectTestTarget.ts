@@ -13,3 +13,8 @@ export function getIContactDirectTestTarget(sourceFolderId: string) {
   const configured = targets.parse(JSON.parse(value))
   return configured[sourceFolderId]
 }
+
+export function getIContactSharedTestFolderId(): string | undefined {
+  const value = process.env.ICONTACT_DIRECT_TEST_FOLDER_ID?.trim()
+  return value ? folderId.parse(value) : undefined
+}

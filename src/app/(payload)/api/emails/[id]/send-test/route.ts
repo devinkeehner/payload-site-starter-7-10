@@ -16,8 +16,13 @@ import {
   getAutomationPilotRun,
   releaseUntriggeredAutomationPilotRun,
 } from '@/lib/email/iContactAutomationPilotRun'
-import { getIContactDirectTestTarget } from '@/lib/email/iContactDirectTestTarget'
-import { prepareIContactTestEmail, resolveIContactTestFolderSender, sendIContactTestEmail } from '@/lib/email/iContactEmail'
+import { getIContactDirectTestTarget, getIContactSharedTestFolderId } from '@/lib/email/iContactDirectTestTarget'
+import {
+  prepareIContactTestEmail,
+  resolveIContactSharedTestSender,
+  resolveIContactTestFolderSender,
+  sendIContactTestEmail,
+} from '@/lib/email/iContactEmail'
 import {
   canSendEmailTest,
   getEmailCampaignStatus,
@@ -265,14 +270,28 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       payload,
       req: payloadReq,
     })
-    const testFolderId = directTarget?.clientFolderId || clientFolderId
-    const testFromEmail = directTarget?.fromEmail || senderSettings.fromEmail
-    const testCampaignId = directTarget
-      ? await resolveIContactTestFolderSender(testFolderId, directTarget.fromEmail)
-      : senderSettings.iContactCampaignId
+    const sharedTestFolderId = isAutomationPilot ? undefined : getIContactSharedTestFolderId()
+    const testFolderId = sharedTestFolderId || directTarget?.clientFolderId || clientFolderId
+    const testSender = sharedTestFolderId && !directTarget
+      ? await resolveIContactSharedTestSender({
+        campaignId: senderSettings.iContactCampaignId,
+        clientFolderId: testFolderId,
+        fromEmail: senderSettings.fromEmail,
+        fromName: senderSettings.fromName,
+        sourceFolderId: clientFolderId,
+      })
+      : {
+        campaignId: directTarget
+          ? await resolveIContactTestFolderSender(testFolderId, directTarget.fromEmail)
+          : senderSettings.iContactCampaignId,
+        fromEmail: directTarget?.fromEmail || senderSettings.fromEmail,
+      }
+    const blockedTestListId = testFolderId === clientFolderId
+      ? automationTarget?.listId
+      : getIContactAutomationTestTarget(testFolderId)?.listId
     if (isDryRun && !isAutomationPilot) {
       const preparation = await prepareIContactTestEmail({
-        blockedListId: automationTarget?.listId,
+        blockedListId: blockedTestListId,
         clientFolderId: testFolderId,
         recipientEmail,
       })
@@ -385,10 +404,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     })
 
     const result = await sendIContactTestEmail({
-      blockedListId: automationTarget?.listId,
-      campaignId: testCampaignId,
+      blockedListId: blockedTestListId,
+      campaignId: testSender.campaignId,
       clientFolderId: testFolderId,
-      fromEmail: testFromEmail,
+      fromEmail: testSender.fromEmail,
       html,
       preheader,
       preparedListId: getRequiredString(body.preparedListId, 'Prepared iContact test list ID'),

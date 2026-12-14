@@ -8,6 +8,7 @@ const fixtures = vi.hoisted(() => ({
   computeRenderedRevision: vi.fn(),
   getReadiness: vi.fn(),
   prepareIContactTestEmail: vi.fn(),
+  resolveSharedTestSender: vi.fn(),
   resolveTestSender: vi.fn(),
   sendIContactTestEmail: vi.fn(),
   sendAutomation: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('@payload-config', () => ({ default: {} }))
 vi.mock('payload', () => ({ createPayloadRequest: fixtures.createPayloadRequest }))
 vi.mock('@/lib/email/iContactEmail', () => ({
   prepareIContactTestEmail: fixtures.prepareIContactTestEmail,
+  resolveIContactSharedTestSender: fixtures.resolveSharedTestSender,
   resolveIContactTestFolderSender: fixtures.resolveTestSender,
   sendIContactTestEmail: fixtures.sendIContactTestEmail,
 }))
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.stubEnv('EMAIL_WEB_VERSION_SECRET', 'local-test-fixture')
   vi.stubEnv('ICONTACT_TEST_AUTOMATIONS_ENABLED', 'true')
   vi.stubEnv('ICONTACT_DIRECT_TEST_TARGETS', undefined)
+  vi.stubEnv('ICONTACT_DIRECT_TEST_FOLDER_ID', undefined)
   fixtures.createPayloadRequest.mockResolvedValue({
     payload: {
       findByID: async () => ({
@@ -190,6 +193,38 @@ describe('automation pilot send route', () => {
       fromEmail: 'rep@example.com',
     }))
     expect(fixtures.sendAutomation).not.toHaveBeenCalled()
+  })
+
+  it('prepares and sends ordinary tests in the shared folder with its matching sender ID', async () => {
+    vi.stubEnv('ICONTACT_DIRECT_TEST_FOLDER_ID', '321')
+    fixtures.resolveSharedTestSender.mockResolvedValue({ campaignId: '654', fromEmail: 'rep@example.com' })
+    fixtures.prepareIContactTestEmail.mockResolvedValue({ clientFolderId: '321', listId: '111', activeRecipientCount: 1 })
+    fixtures.sendIContactTestEmail.mockResolvedValue({ sendId: '222', recipientCount: 1 })
+
+    const recipientEmail = 'reviewer@example.com'
+    expect((await submit({ dryRun: true, recipientEmail })).status).toBe(200)
+    expect(fixtures.resolveSharedTestSender).toHaveBeenCalledWith(expect.objectContaining({
+      campaignId: '246', clientFolderId: '321', sourceFolderId: '123',
+    }))
+    expect(fixtures.prepareIContactTestEmail).toHaveBeenCalledWith(expect.objectContaining({
+      clientFolderId: '321', recipientEmail,
+    }))
+    expect((await submit({ preparedListId: '111', recipientEmail })).status).toBe(200)
+    expect(fixtures.sendIContactTestEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      campaignId: '654', clientFolderId: '321', fromEmail: 'rep@example.com',
+      preparedListId: '111', recipientEmail,
+    }))
+  })
+
+  it('stops before preparing a list when the shared sender cannot be resolved', async () => {
+    vi.stubEnv('ICONTACT_DIRECT_TEST_FOLDER_ID', '321')
+    fixtures.resolveSharedTestSender.mockRejectedValue(new Error('Shared sender is unavailable'))
+
+    const response = await submit({ dryRun: true, recipientEmail: 'reviewer@example.com' })
+
+    expect(await response.text()).toContain('Shared sender is unavailable')
+    expect(fixtures.prepareIContactTestEmail).not.toHaveBeenCalled()
+    expect(fixtures.sendIContactTestEmail).not.toHaveBeenCalled()
   })
 
   it('keeps the folder locked when iContact may have already received the subscription', async () => {

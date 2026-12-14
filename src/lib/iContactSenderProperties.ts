@@ -16,15 +16,15 @@ const fields = [
 ] as const
 
 const pathFor = (account: string, folder: string) => `/icp/a/${account}/c/${folder}/campaigns`
-const identity = (row: Row) => [row.name, row.fromName, row.fromEmail].map((value) => text(value).toLowerCase()).join('\u0000')
-const archived = (row: Row) => [row.archived, row.isArchived, row.status].some((value) =>
+export const getIContactSenderIdentity = (row: Row) => [row.name, row.fromName, row.fromEmail].map((value) => text(value).toLowerCase()).join('\u0000')
+export const isArchivedIContactSender = (row: Row) => [row.archived, row.isArchived, row.status].some((value) =>
   value === true || ['true', '1', 'yes', 'archived'].includes(text(value).toLowerCase()))
 const writable = (row: Row) => Object.fromEntries(fields.flatMap((field) => {
   const value = row[field]
   return typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number' ? [[field, value]] : []
 }))
 
-async function listSenders(config: IContactConfig, account: string, folder: string): Promise<Row[]> {
+export async function listIContactSenderProperties(config: IContactConfig, account: string, folder: string): Promise<Row[]> {
   const rows: Row[] = []
   const seen = new Set<string>()
   const limit = 100
@@ -67,22 +67,36 @@ export async function copyIContactSenderProperties(args: {
     throw new Error('A folder was not found in the configured iContact account.')
   }
 
-  const destination = await listSenders(config, account, destinationFolderId)
-  const sources = await Promise.all([...new Set(sourceFolderIds)].map(async (folderId) => ({
-    folderId, rows: await listSenders(config, account, folderId),
-  })))
+  const destination = await listIContactSenderProperties(config, account, destinationFolderId)
+  const folders = [...new Set(sourceFolderIds)]
+  const sourceReads = await Promise.allSettled(
+    folders.map((folderId) => listIContactSenderProperties(config, account, folderId)),
+  )
+  const sourceErrors = []
+  const sources = []
+  for (const [index, read] of sourceReads.entries()) {
+    const folderId = folders[index]!
+    if (read.status === 'fulfilled') {
+      sources.push({ folderId, rows: read.value })
+    } else {
+      sourceErrors.push({
+        folderId,
+        reason: read.reason instanceof Error ? read.reason.message : 'Unable to read source sender properties.',
+      })
+    }
+  }
   const results = []
   const planned = new Map<string, string>()
   for (const { folderId, rows } of sources) {
     for (const source of rows) {
       const sourceCampaignId = text(source.campaignId)
       const sender = { sourceFolderId: folderId, sourceCampaignId, name: text(source.name), fromEmail: text(source.fromEmail) }
-      const key = identity(source)
+      const key = getIContactSenderIdentity(source)
       const nameKey = sender.name.toLowerCase()
-      const matches = destination.filter((row) => identity(row) === key)
-      if (archived(source) || !sender.name || !sender.fromEmail || !text(source.fromName)) {
-        results.push({ ...sender, status: 'skipped', reason: archived(source) ? 'archived source' : 'missing sender fields' })
-      } else if (matches.length > 1 || matches.some(archived)) {
+      const matches = destination.filter((row) => getIContactSenderIdentity(row) === key)
+      if (isArchivedIContactSender(source) || !sender.name || !sender.fromEmail || !text(source.fromName)) {
+        results.push({ ...sender, status: 'skipped', reason: isArchivedIContactSender(source) ? 'archived source' : 'missing sender fields' })
+      } else if (matches.length > 1 || matches.some(isArchivedIContactSender)) {
         results.push({ ...sender, status: 'conflict', reason: 'ambiguous or archived destination match' })
       } else if (matches.length === 1) {
         results.push({ ...sender, status: 'existing', destinationCampaignId: text(matches[0]?.campaignId) })
@@ -98,8 +112,8 @@ export async function copyIContactSenderProperties(args: {
             method: 'POST', body: [writable(source)],
           })
           if (!result.ok) throw new Error(`iContact rejected creation (HTTP ${result.status}).`)
-          const verified = await listSenders(config, account, destinationFolderId)
-          const copies = verified.filter((row) => identity(row) === key && !archived(row))
+          const verified = await listIContactSenderProperties(config, account, destinationFolderId)
+          const copies = verified.filter((row) => getIContactSenderIdentity(row) === key && !isArchivedIContactSender(row))
           if (copies.length !== 1) {
             throw new Error('The create request succeeded but the new sender could not be verified. Re-run the preview before retrying.')
           }
@@ -108,10 +122,10 @@ export async function copyIContactSenderProperties(args: {
           results.push({ ...sender, status: 'created', destinationCampaignId: campaignId })
         } catch (error) {
           results.push({ ...sender, status: 'failed', reason: error instanceof Error ? error.message : 'request failed' })
-          return { destinationFolderId, dryRun, stoppedEarly: true, results }
+          return { destinationFolderId, dryRun, stoppedEarly: true, sourceErrors, results }
         }
       }
     }
   }
-  return { destinationFolderId, dryRun, stoppedEarly: false, results }
+  return { destinationFolderId, dryRun, stoppedEarly: false, sourceErrors, results }
 }

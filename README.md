@@ -437,8 +437,16 @@ fixture tests are not evidence of production deployment or iContact delivery.
 
 ### Separate iContact folder for direct test sends
 
-To keep test sends in a separate iContact client folder, set `ICONTACT_DIRECT_TEST_TARGETS`
-to a JSON object keyed by the production audience's iContact client folder ID.
+Set `ICONTACT_DIRECT_TEST_FOLDER_ID` to route ordinary test sends into one shared
+iContact client folder. Copy the production sender properties into that folder first.
+WebsiteGov selects the audience sender using the configured iContact sender property
+ID or From address. It can also use the audience folder's sole active sender.
+The shared folder must contain one active copy of the selected sender.
+
+To override the From address or default test inbox for an audience, set
+`ICONTACT_DIRECT_TEST_TARGETS` to a JSON object keyed by the production audience's
+iContact client folder ID. The shared folder setting takes precedence over
+the folder in the override.
 
 ```json
 {"123":{"clientFolderId":"321","fromEmail":"rep@example.gov","recipientEmail":"tester@example.gov"}}

@@ -9,6 +9,11 @@ import {
   verifyIContactSingleRecipientList,
 } from '@/lib/icontact'
 import type { IContactConfig } from '@/lib/icontact'
+import {
+  getIContactSenderIdentity,
+  isArchivedIContactSender,
+  listIContactSenderProperties,
+} from '@/lib/iContactSenderProperties'
 
 type UnknownRecord = Record<string, unknown>
 
@@ -71,15 +76,59 @@ export async function resolveIContactTestFolderSender(clientFolderId: string, fr
   const cfg = getIContactConfigFromEnv()
   if (!cfg) throw new Error('iContact API credentials are missing.')
   const accountId = await resolveIContactAccountId(cfg)
-  const response = await iContactFetch(cfg, `/icp/a/${accountId}/c/${clientFolderId}/campaigns`, { cache: 'no-store' })
-  if (!response.ok) throw new Error(`Could not read the iContact test folder sender properties (${response.status}).`)
-  const campaigns = isRecord(response.data) && Array.isArray(response.data.campaigns)
-    ? response.data.campaigns.filter(isRecord)
-    : []
-  const matches = campaigns.filter(campaign => getString(campaign.fromEmail).toLowerCase() === fromEmail.toLowerCase())
-  const id = matches.length === 1 ? getString(matches[0]?.campaignId) : ''
-  if (!/^[1-9]\d*$/.test(id)) throw new Error(`The iContact test folder must have exactly one sender property for ${fromEmail}.`)
-  return id
+  const campaigns = await listIContactSenderProperties(cfg, accountId, clientFolderId)
+  const matches = campaigns.filter(campaign =>
+    !isArchivedIContactSender(campaign) && getString(campaign.fromEmail).toLowerCase() === fromEmail.trim().toLowerCase(),
+  )
+  if (matches.length !== 1) {
+    throw new Error(`The iContact test folder must have exactly one active sender property for ${fromEmail}.`)
+  }
+  return getString(matches[0]?.campaignId)
+}
+
+export async function resolveIContactSharedTestSender({
+  campaignId,
+  clientFolderId,
+  fromEmail,
+  fromName,
+  sourceFolderId,
+}: {
+  campaignId?: string
+  clientFolderId: string
+  fromEmail?: string
+  fromName?: string
+  sourceFolderId: string
+}) {
+  const cfg = getIContactConfigFromEnv()
+  if (!cfg) throw new Error('iContact API credentials are missing.')
+  const accountId = await resolveIContactAccountId(cfg)
+  const [source, destination] = await Promise.all([
+    listIContactSenderProperties(cfg, accountId, sourceFolderId),
+    listIContactSenderProperties(cfg, accountId, clientFolderId),
+  ])
+
+  const address = fromEmail?.trim().toLowerCase()
+  const name = fromName?.trim().toLowerCase()
+  const active = source.filter(campaign => !isArchivedIContactSender(campaign) && getString(campaign.fromEmail))
+  let matches = campaignId
+    ? active.filter(campaign => getString(campaign.campaignId) === campaignId)
+    : active.filter(campaign => !address || getString(campaign.fromEmail).toLowerCase() === address)
+  if (!campaignId && name && matches.length > 1) {
+    matches = matches.filter(campaign => getString(campaign.fromName).toLowerCase() === name)
+  }
+
+  const sender = matches[0]
+  if (matches.length !== 1 || !sender) {
+    throw new Error('Choose an active iContact sender property in Site Settings before sending this test.')
+  }
+  const identity = getIContactSenderIdentity(sender)
+  const copies = destination.filter(campaign =>
+    !isArchivedIContactSender(campaign) && getIContactSenderIdentity(campaign) === identity,
+  )
+  if (copies.length !== 1) {
+    throw new Error(`The shared iContact Test folder must contain one active copy of “${getString(sender.name)}”.`)
+  }
+  return { campaignId: getString(copies[0]?.campaignId), fromEmail: getString(sender.fromEmail) }
 }
 
 async function getDeliveryContext({
@@ -102,11 +151,7 @@ async function getDeliveryContext({
   const explicitReply = Boolean(replyAddress && replyAddress !== fromEmail?.trim().toLowerCase())
   let replyToCampaignId: string | undefined
   if ((!resolvedCampaignId && fromEmail?.trim()) || explicitReply) {
-    const response = await iContactFetch(cfg, `/icp/a/${accountId}/c/${clientFolderId}/campaigns`)
-    if (!response.ok) throw new Error(`Unable to resolve the iContact sender property: ${getIContactError(response.data, response.status)}`)
-    const campaigns = isRecord(response.data) && Array.isArray(response.data.campaigns)
-      ? response.data.campaigns.filter(isRecord)
-      : []
+    const campaigns = await listIContactSenderProperties(cfg, accountId, clientFolderId)
     resolvedCampaignId ||= getString(campaigns.find(value =>
       getString(value.fromEmail).toLowerCase() === fromEmail?.trim().toLowerCase(),
     )?.campaignId)

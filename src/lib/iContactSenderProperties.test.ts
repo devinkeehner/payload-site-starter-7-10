@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { resolveIContactSharedTestSender } from './email/iContactEmail'
+import { copyIContactSenderProperties } from './iContactSenderProperties'
+
+const source = { campaignId: '31', name: 'District', fromName: 'Rep. A', fromEmail: 'rep@example.test' }
+const other = { campaignId: '32', name: 'District office', fromName: 'Rep. B', fromEmail: source.fromEmail }
+const destination = { ...source, campaignId: '41' }
+const sourceFolderId = '3'
+const clientFolderId = '4'
+
+beforeEach(() => {
+  vi.stubEnv('ICONTACT_API_BASE', 'https://icontact.example.test')
+  for (const key of ['APP_ID', 'PASSWORD', 'USERNAME']) vi.stubEnv('ICONTACT_' + key, 'fixture')
+  vi.stubEnv('ICONTACT_ACCOUNT_ID', '1')
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+describe('iContact shared test sender properties', () => {
+  it('selects the destination copy of the configured source ID across result pages', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = new URL(url)
+      if (path.pathname.includes('/c/3/')) return Response.json({ total: 2, campaigns: [source, other] })
+      if (path.searchParams.get('offset') === '0') {
+        return Response.json({ total: 2, campaigns: [{ ...other, campaignId: '42' }] })
+      }
+      return Response.json({ total: 2, campaigns: [destination] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(resolveIContactSharedTestSender({
+      campaignId: '31', clientFolderId, sourceFolderId, fromEmail: other.fromEmail, fromName: other.fromName,
+    })).resolves.toEqual({ campaignId: '41', fromEmail: source.fromEmail })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('requires a selection when several active senders match the site settings', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url.includes('/c/3/')
+        ? Response.json({ total: 2, campaigns: [source, other] })
+        : Response.json({ total: 1, campaigns: [destination] }),
+    ))
+
+    await expect(resolveIContactSharedTestSender({
+      clientFolderId, sourceFolderId, fromEmail: source.fromEmail,
+    })).rejects.toThrow('Choose an active iContact sender property')
+    await expect(resolveIContactSharedTestSender({
+      clientFolderId, sourceFolderId, fromEmail: source.fromEmail, fromName: source.fromName,
+    })).resolves.toMatchObject({ campaignId: '41' })
+  })
+
+  it('reports an inaccessible source while previewing the other folders', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('/c?')) return Response.json({
+        total: 3, clientfolders: ['3', '4', '5'].map(clientFolderId => ({ clientFolderId })),
+      })
+      if (url.includes('/c/5/')) return new Response(null, { status: 403 })
+      const campaigns = url.includes('/c/3/') ? [source] : []
+      return Response.json({ total: campaigns.length, campaigns })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(copyIContactSenderProperties({
+      destinationFolderId: clientFolderId, dryRun: true, sourceFolderIds: [sourceFolderId, '5'],
+    })).resolves.toMatchObject({
+      stoppedEarly: false,
+      sourceErrors: [{ folderId: '5', reason: expect.stringContaining('403') }],
+      results: [{ sourceCampaignId: '31', status: 'would create' }],
+    })
+  })
+})

@@ -2484,7 +2484,7 @@ const makeSenderCopyTool = (dryRun: boolean) => ({
         tenantMapping = { error: 'Could not read tenant sender settings.' }
       }
       return {
-        isError: result.stoppedEarly,
+        isError: result.stoppedEarly || result.sourceErrors.length > 0,
         content: [{ type: 'text' as const, text: JSON.stringify({ ...result, tenantMapping }) }],
       }
     } catch (error) {
