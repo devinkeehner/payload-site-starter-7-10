@@ -6,12 +6,12 @@ const containers = new Set(['div', 'header', 'aside', 'section', 'footer'])
 const elements = {
   'wg-heading': { blockType: 'sectionHeading', text: 'text', attributes: { level: 'level' } },
   'wg-text': { blockType: 'sectionText', text: 'body', attributes: {} },
-  'wg-image': { blockType: 'sectionImage', attributes: { image: 'image', caption: 'caption' } },
+  'wg-image': { blockType: 'sectionImage', attributes: { image: 'image', caption: 'caption', placeholder:'placeholder', ratio:'ratio', backdrop:'backdrop', ink:'ink', mode:'mode', overlay:'overlay', headline:'headline', summary:'summary' } },
   'wg-video': { blockType: 'sectionVideo', attributes: { 'youtube-url': 'youtubeUrl', file: 'file', caption: 'caption' } },
   'wg-link': { blockType: 'sectionLink', text: 'text', attributes: { href: 'url' } },
   'wg-button': { blockType: 'sectionButton', text: 'text', attributes: { href: 'url' } },
   'wg-icon': { blockType: 'sectionIcon', text: 'text', attributes: { symbol: 'symbol', size: 'size', color: 'color' } },
-  'wg-form': { blockType: 'sectionForm', attributes: { form: 'form' } },
+  'wg-form': { blockType: 'sectionForm', attributes: { form: 'form', appearance:'appearance', accent:'accent', density:'density', surface:'surface', radius:'radius', 'label-color':'labelColor', 'button-width':'buttonWidth' } },
 } satisfies Record<string, { blockType: string; text?: string; attributes: Record<string, string> }>
 
 type MarkupNode = { ':@'?: Record<string, string>; '#text'?: string } & Record<string, unknown>
@@ -47,7 +47,7 @@ export function compileDesignMarkup(markup: unknown) {
     throw new Error(`Provide section markup up to ${MAX_DESIGN_MARKUP} characters.`)
   }
   // No declarations or custom entities. Bound the number of tags before parsing.
-  if (/<[!?]/.test(markup) || (markup.match(/</g)?.length ?? 0) > 128 ||
+  if (/<[!?]/.test(markup) || (markup.match(/</g)?.length ?? 0) > 512 ||
       XMLValidator.validate(markup) !== true) {
     throw new Error('Use well-formed section markup with quoted attributes and closed tags.')
   }
@@ -60,10 +60,12 @@ export function compileDesignMarkup(markup: unknown) {
     const tag = Object.keys(node).find(key => key !== ':@')!
     const kids = node[tag]
     if (!Array.isArray(kids)) throw new Error('Put text inside a native field such as <wg-text>.')
-    const { id, style, 'style-mobile': mobile, 'style-tablet': tablet, ...attributes } = Object.fromEntries(
+    const { id, style, 'style-hover':hover, reveal, 'style-mobile': mobile, 'style-tablet': tablet, ...attributes } = Object.fromEntries(
       Object.entries(node[':@'] ?? {}).map(([key, value]) => [key, decode(value)]),
     )
     const layout: MarkupLayout = {
+      ...(hover===undefined?{}:{hover:declarations(hover)}),
+      ...(reveal===undefined?{}:{animation:{effect:reveal}}),
       ...(id === undefined ? {} : { anchor: id }),
       ...(style === undefined ? {} : { style: declarations(style) }),
       ...(mobile === undefined && tablet === undefined ? {} : { responsive: {

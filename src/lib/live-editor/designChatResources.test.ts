@@ -164,3 +164,14 @@ describe('visual gallery', () => {
     expect(localOptions).toMatchObject({ redirect: 'error', cache: 'no-store' })
   })
 })
+
+it('stores generated artwork only in the active site media library',async()=>{
+ const {context,create,req}=fixture()
+ const image=await sharp({create:{width:10,height:10,channels:3,background:'#000042'}}).png().toBuffer()
+ vi.stubEnv('OPENAI_API_KEY','test-only')
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({data:[{b64_json:image.toString('base64')}]})))
+ create.mockResolvedValue({id:'new-photo'})
+ const result=await runDesignResource(context,'live_editor_generate_image',{prompt:'Pine trees',alt:'Pines',size:'1024x1024'})
+ expect(JSON.parse(String(result)).mediaId).toBe('new-photo')
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({req,overrideAccess:false,collection:'media',data:{tenant,alt:'Pines'}}))
+})

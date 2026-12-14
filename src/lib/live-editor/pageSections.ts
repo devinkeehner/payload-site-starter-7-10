@@ -79,7 +79,7 @@ type SectionControl = {
 }
 
 export function parseSectionControls(value: unknown): SectionControl[] {
-  if (!Array.isArray(value) || value.length > 16) throw new Error('Use up to 16 section controls.')
+  if (!Array.isArray(value) || value.length > 64) throw new Error('Use up to 64 section controls.')
   const name = (input: unknown): input is string =>
     typeof input === 'string' && Boolean(input.trim()) && input.trim() === input && input.length <= 80
   const labels = new Set<string>()
@@ -98,7 +98,7 @@ export function parseSectionControls(value: unknown): SectionControl[] {
         throw new Error('Layout controls need a named field or anchor and a supported style property.')
       }
       const validate = viewport ? parseResponsiveDesignStyle : parseDesignStyle
-      validate({ [property]: 'inherit' })
+      validate({ [property]: property==='position'?'relative':property==='backgroundImage'?'none':'inherit' })
       return { label: control.label, target: {
         layout: name(layout.field) ? { field: layout.field } : { anchor: layout.anchor as string },
         property, ...(viewport ? { viewport } : {}),
@@ -163,7 +163,7 @@ export function bindSectionControls(section: BlockRecord, value: unknown, schema
     if (Array.isArray(block.children)) block.children.filter(record).forEach(collect)
   }
   collect(next)
-  const controls = Array.isArray(value) && value.length <= 16 ? value.map(control => {
+  const controls = Array.isArray(value) && value.length <= 64 ? value.map(control => {
     if (!record(control) || !record(control.target) || !Object.hasOwn(control.target, 'blockId')) return control
     const { blockId, ...target } = control.target
     if (!(typeof blockId === 'string' || typeof blockId === 'number') || Object.keys(target).some(key => key !== 'field' && key !== 'rowFields')) {
@@ -288,12 +288,12 @@ export function buildPageSection(input: unknown, schemas: readonly PuckBlockSche
 
 export function buildDesignedSection(input: unknown, schemas: readonly PuckBlockSchema[]): BlockRecord {
   if (record(input) && Object.hasOwn(input, 'markup')) {
-    if (Object.keys(input).some(key => !['title', 'markup', 'controls'].includes(key))) {
+    if (Object.keys(input).some(key => !['title', 'markup', 'controls','facts'].includes(key))) {
       throw new Error('Send either markup or layout and fields.')
     }
-    input = { title: input.title, controls: input.controls, ...compileDesignMarkup(input.markup) }
+    input = { title: input.title, controls: input.controls, facts:input.facts, ...compileDesignMarkup(input.markup) }
   }
-  if (!record(input) || Object.keys(input).some(key => !['title', 'layout', 'fields', 'controls'].includes(key)) ||
+  if (!record(input) || Object.keys(input).some(key => !['title', 'layout', 'fields', 'controls','facts'].includes(key)) ||
       typeof input.title !== 'string' || !input.title.trim() || !Array.isArray(input.fields)) {
     throw new Error('Provide a section title, a layout tree and a list of editable fields.')
   }
@@ -317,7 +317,7 @@ export function buildDesignedSection(input: unknown, schemas: readonly PuckBlock
   }
   if (labels.some(label => !byLabel.has(label))) throw new Error('Define an editable field for every label in the design.')
   const section = buildPageSection({
-    blockType: PAGE_SECTION, title: input.title, children: labels.map(label => byLabel.get(label)),
+    blockType: PAGE_SECTION, title: input.title, ...(input.facts!==undefined?{facts:input.facts}:{}), children: labels.map(label => byLabel.get(label)),
   }, schemas)
   const result = {
     ...section,

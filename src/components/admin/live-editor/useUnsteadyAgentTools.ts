@@ -55,6 +55,8 @@ export function useUnsteadyAgentTools(binding: UnsteadyAgentBinding & { enabled?
     let cleanup: (() => void) | undefined
     const tools = createUnsteadyAgentTools({ getState: () => latest.current.getState(), commit: result => latest.current.commit(result),
       ...(hasUndo ? { undo: () => latest.current.undo?.() } : {}), ...(hasRedo ? { redo: () => latest.current.redo?.() } : {}),
+      ...(latest.current.diagnostics?{diagnostics:()=>latest.current.diagnostics!()}:{}),
+      ...(latest.current.resource ? {resource:(name,args,signal)=>latest.current.resource!(name,args,signal)}:{}),
       ...(hasMedia ? { searchMedia: (kind, query) => latest.current.searchMedia!(kind, query) } : {}),
       ...(hasSitePreview ? { stageSitePreview: (state, signal) => latest.current.stageSitePreview!(state, signal) } : {}),
       ...(hasSections ? { sections: { save: (name, section) => latest.current.sections!.save(name, section) } } : {}),

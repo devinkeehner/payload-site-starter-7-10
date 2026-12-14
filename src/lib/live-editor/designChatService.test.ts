@@ -63,6 +63,8 @@ describe('design chat', () => {
         additionalProperties: false, required: ['query', 'page', 'mediaId'],
       }) }),
       expect.objectContaining({ name: 'live_editor_find_forms', strict: true }),
+      expect.objectContaining({ name: 'live_editor_edit_form', strict: true }),
+      expect.objectContaining({ name: 'live_editor_generate_image', strict: true }),
       expect.objectContaining({ name: createForm, strict: true, parameters: expect.objectContaining({
         properties: expect.objectContaining({ fields: expect.objectContaining({ items: expect.objectContaining({
           additionalProperties: false, required: ['type', 'label', 'required', 'width', 'options'],
@@ -136,7 +138,7 @@ describe('design chat', () => {
     expect(String(url)).toMatch(/\/responses$/)
     expect(new Headers(first.headers).get('authorization')).toBe('Bearer server-secret')
     const input = JSON.parse(first.body)
-    expect(input).toMatchObject({ model: 'gpt-6.2-sol', reasoning: { effort: 'low' }, store: false, stream: true, parallel_tool_calls: false })
+    expect(input).toMatchObject({ model: 'gpt-6.3-astra', service_tier: 'priority', reasoning: { effort: 'high' }, store: false, stream: true, parallel_tool_calls: false })
     expect(input.tools.map((item: { name: string }) => item.name)).toContain('live_editor_design_section')
     expect(input.tools.map((item: { name: string }) => item.name)).not.toContain('live_editor_save_section')
     expect(input.input).toEqual(expect.arrayContaining([

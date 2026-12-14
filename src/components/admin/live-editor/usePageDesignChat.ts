@@ -204,6 +204,7 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
       }, (text, completed) => {
         if (signal.aborted) return
         setActivity(text)
+        if(completed?.startsWith('Edited form ·'))window.dispatchEvent(new Event('live-form-updated'))
         if (completed) setEdits(current => [...current, completed])
       })
       if (!signal.aborted) setThread(next)

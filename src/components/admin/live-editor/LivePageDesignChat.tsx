@@ -19,7 +19,7 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
 
   return <section className={styles.panel} aria-label="Design chat">
     <header className={styles.header}>
-      <h2>Design a section</h2>
+      <div><h2>Design a section</h2><small>Astra 6.3 · High · Fast</small></div>
       <button type="button" onClick={chat.clear} disabled={!chat.available || !chat.messages.length}>New chat</button>
     </header>
     <div className={styles.transcript} ref={transcript} aria-label="Conversation">

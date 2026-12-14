@@ -1,4 +1,4 @@
-export const MAX_DESIGN_STEPS = 24
+export const MAX_DESIGN_STEPS = 48
 export const MAX_CHAT_MESSAGES = 18
 export const MAX_CHAT_ATTACHMENTS = 4
 export const MAX_SAVED_REFERENCE_IMAGES = 8

@@ -119,3 +119,17 @@ describe('form editor persistence', () => {
     expect(update).not.toHaveBeenCalled()
   })
 })
+
+it('edits shared fields by stable name, rejects stale or foreign forms and preserves recipients',async()=>{
+ const {runDesignResource}=await import('./designChatResources')
+ const {req,update,current}=fixture()
+ Object.assign(req.user!,{collection:'users',tenants:[{tenant:'site-a'},{tenant:'site-b'}]})
+ const edit=(tenantId:string,expectedUpdatedAt:string)=>runDesignResource({req,tenantId},'live_editor_edit_form',{formId:current.id,expectedUpdatedAt,changes:[{name:'original_field_name',label:'Your full name'}],append:[{type:'email',label:'Email'}]})
+ await expect(edit('site-b',updatedAt)).rejects.toThrow()
+ await expect(edit('site-a',nextUpdatedAt)).rejects.toThrow()
+ expect(update).not.toHaveBeenCalled()
+ await edit('site-a',updatedAt)
+ const {data}=update.mock.calls[0]![0]
+ expect(data.fields).toMatchObject([{name:'original_field_name',label:'Your full name'},{name:'email'}])
+ expect(data).not.toHaveProperty('emails')
+})

@@ -117,7 +117,10 @@ function Field({ field, owner, onOwnerChange, path, context }: {
   }
 
   let input: ReactNode
-  if (context.blockType === 'sectionIcon' && field.name === 'symbol' && field.options?.length) {
+  if(context.blockType.startsWith('section')&&field.type==='text'&&['accent','ink','labelColor','buttonText','surface','backdrop','fill','stroke'].includes(field.name)){
+    input=<div style={{display:'flex',gap:6}}><input type="color" aria-label={labelFor(field)+' picker'} value={typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:'#000042'} onChange={e=>change(e.target.value)} disabled={context.readOnly}/>
+    <input id={id} style={{minWidth:0}} placeholder="Default" maxLength={7} value={String(value??'')} onChange={e=>change(e.target.value)} disabled={context.readOnly}/></div>
+  } else if (context.blockType === 'sectionIcon' && field.name === 'symbol' && field.options?.length) {
     input = <IconPicker id={id} options={field.options} value={value ?? field.defaultValue} onChange={change} readOnly={context.readOnly} />
   } else if (field.type === 'checkbox') {
     const checked = booleanFieldValue(value, field.defaultValue)

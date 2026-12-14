@@ -1,5 +1,6 @@
 'use client'
 
+import {LinkedFormPreview} from './LinkedFormPreview'
 import React, { type CSSProperties, type ReactNode } from 'react'
 import type { PuckBlockSchema, PuckFieldSchema } from '@/lib/puck/types'
 import { flattenUnsteadyFields } from '@/lib/live-editor/catalog'
@@ -87,7 +88,7 @@ export function LiveEmailBlockRenderer({ block, schemas, kind, insideRow, render
       return <SectionElement block={block} editing resolveMedia={resolveMedia}
         text={name => renderText(block, name, [name], 'plain', name === 'text' ? schema.label : name)}
         richText={schema.fields.some(field => field.name === 'body') ? renderText(block, 'body', ['body'], 'native', 'Body') : undefined}
-        form={blockType === 'sectionForm' && block.form ? <span>{typeof block.form === 'object' && 'title' in block.form ? String(block.form.title) : 'Linked form'}</span> : undefined}>
+        form={blockType === 'sectionForm' && block.form ? <LinkedFormPreview value={block.form}/> : undefined}>
         {block.blockType === PAGE_SECTION && block.design != null && Array.isArray(block.children)
           ? <DesignedSection layout={block.design} blocks={block.children} renderField={renderDesignField} nodeControls={designNodeControls}
               className={sectionStyles.designNode} gridClassName={sectionStyles.designGrid} />

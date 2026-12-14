@@ -229,7 +229,17 @@ export function applyEditorCommand(page: PageDocument, command: unknown, options
   const type = input.type
   const documentOptions = { schemas: options.schemas }
   let result: DocumentResult
-  if (type === 'insert_section' || type === 'design_section') {
+  if(type==='redesign_section'){
+    exactKeys(input,['type','blockId','layout'],'command')
+    const blockId=id(input.blockId,'Section')
+    const block=getBlock(page,blockId,documentOptions)
+    if(page.collection!=='pages'||block.blockType!==PAGE_SECTION||!block.design)throw new Error('Select a designed page section.')
+    const design=parseDesignLayout(input.layout)
+    const refs=(n:typeof design):string[]=>n.field?[n.field]:(n.children??[]).flatMap(refs)
+    if(JSON.stringify(refs(design).sort())!==JSON.stringify(refs(parseDesignLayout(block.design)).sort()))throw new Error('Keep all existing field names when redesigning.')
+    if(block.inspector)sectionControls({...block,design},block.inspector,options.schemas)
+    result=updateBlock(page,blockId,{design},documentOptions)
+  } else if (type === 'insert_section' || type === 'design_section') {
     exactKeys(input, ['type', 'section', 'beforeId'], 'command')
     if (page.collection !== 'pages') throw new Error('Open a page layout to insert a section.')
     const section = type === 'design_section' ? buildDesignedSection(input.section, options.schemas) : buildPageSection(input.section, options.schemas)

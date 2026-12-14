@@ -338,11 +338,14 @@ export interface Post {
  * via the `definition` "tenants".
  */
 export interface Tenant {
-  isPrivate?: boolean | null;
   id: string;
   name: string;
   slug: string;
   defaultGraphicTemplate?: (string | null) | GraphicTemplate;
+  /**
+   * Hide the entire website from public visitors. Authorized editors and tenant preview links can still view it. Turn off when ready to launch.
+   */
+  isPrivate?: boolean | null;
   archived?: boolean | null;
   updatedAt: string;
   createdAt: string;
@@ -476,6 +479,409 @@ export interface Media {
       filename?: string | null;
     };
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailHeaderSocialBlock".
+ */
+export interface EmailHeaderSocialBlock {
+  logoText: string;
+  subtitle?: string | null;
+  socialLinks?:
+    | {
+        platform: 'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube' | 'flickr' | 'website';
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailHeaderSocial';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailHeadingBlock".
+ */
+export interface EmailHeadingBlock {
+  text: string;
+  level: 'h1' | 'h2' | 'h3';
+  align: 'left' | 'center' | 'right';
+  color: 'default' | 'foreground' | 'primary' | 'accent' | 'white';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailHeading';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailTextBlock".
+ */
+export interface EmailTextBlock {
+  text: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  align: 'left' | 'center' | 'right';
+  color: 'default' | 'foreground' | 'primary' | 'accent' | 'white';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailText';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailInlineLinkBlock".
+ */
+export interface EmailInlineLinkBlock {
+  beforeText?: string | null;
+  label: string;
+  url: string;
+  afterText?: string | null;
+  align: 'left' | 'center' | 'right';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailInlineLink';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailButtonBlock".
+ */
+export interface EmailButtonBlock {
+  label: string;
+  url: string;
+  variant: 'primary' | 'accent' | 'outline';
+  align: 'left' | 'center' | 'right';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailButton';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailTwoButtonBlock".
+ */
+export interface EmailTwoButtonBlock {
+  primaryLabel: string;
+  primaryUrl: string;
+  primaryVariant: 'primary' | 'accent' | 'outline';
+  secondaryLabel: string;
+  secondaryUrl: string;
+  secondaryVariant: 'primary' | 'accent' | 'outline';
+  align: 'left' | 'center' | 'right';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailTwoButtons';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailImageBlock".
+ */
+export interface EmailImageBlock {
+  media: string | Media;
+  alt?: string | null;
+  href?: string | null;
+  width?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailImage';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailVideoBlock".
+ */
+export interface EmailVideoBlock {
+  title: string;
+  /**
+   * Upload a video file, or leave this blank and use a YouTube URL.
+   */
+  videoMedia?: (string | null) | Media;
+  /**
+   * Paste a YouTube watch, share, shorts, or embed URL.
+   */
+  youtubeUrl?: string | null;
+  /**
+   * Optional. YouTube videos will use the YouTube thumbnail when this is blank.
+   */
+  thumbnailMedia?: (string | null) | Media;
+  thumbnailAlt?: string | null;
+  width?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailVideo';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailGalleryBlock".
+ */
+export interface EmailGalleryBlock {
+  layout: 'fourGrid' | 'threeColumns' | 'horizontalGrid' | 'verticalGrid';
+  items?:
+    | {
+        media: string | Media;
+        alt?: string | null;
+        href?: string | null;
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailGallery';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailGridBlock".
+ */
+export interface EmailGridBlock {
+  layout: 'oneColumn' | 'twoColumns' | 'twoColumnsLeftWide' | 'twoColumnsRightWide' | 'threeColumns' | 'fourColumns';
+  leftBlocks?:
+    | (
+        | EmailHeadingBlock
+        | EmailTextBlock
+        | EmailInlineLinkBlock
+        | EmailButtonBlock
+        | EmailTwoButtonBlock
+        | EmailImageBlock
+        | EmailVideoBlock
+        | EmailGalleryBlock
+        | EmailListBlock
+        | EmailMarkdownBlock
+        | EmailDividerBlock
+        | EmailSpacerBlock
+        | EmailCalloutBlock
+      )[]
+    | null;
+  centerBlocks?:
+    | (
+        | EmailHeadingBlock
+        | EmailTextBlock
+        | EmailInlineLinkBlock
+        | EmailButtonBlock
+        | EmailTwoButtonBlock
+        | EmailImageBlock
+        | EmailVideoBlock
+        | EmailGalleryBlock
+        | EmailListBlock
+        | EmailMarkdownBlock
+        | EmailDividerBlock
+        | EmailSpacerBlock
+        | EmailCalloutBlock
+      )[]
+    | null;
+  rightBlocks?:
+    | (
+        | EmailHeadingBlock
+        | EmailTextBlock
+        | EmailInlineLinkBlock
+        | EmailButtonBlock
+        | EmailTwoButtonBlock
+        | EmailImageBlock
+        | EmailVideoBlock
+        | EmailGalleryBlock
+        | EmailListBlock
+        | EmailMarkdownBlock
+        | EmailDividerBlock
+        | EmailSpacerBlock
+        | EmailCalloutBlock
+      )[]
+    | null;
+  fourthBlocks?:
+    | (
+        | EmailHeadingBlock
+        | EmailTextBlock
+        | EmailInlineLinkBlock
+        | EmailButtonBlock
+        | EmailTwoButtonBlock
+        | EmailImageBlock
+        | EmailVideoBlock
+        | EmailGalleryBlock
+        | EmailListBlock
+        | EmailMarkdownBlock
+        | EmailDividerBlock
+        | EmailSpacerBlock
+        | EmailCalloutBlock
+      )[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailGrid';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailListBlock".
+ */
+export interface EmailListBlock {
+  style: 'simple' | 'imageLeft';
+  items?:
+    | {
+        media?: (string | null) | Media;
+        alt?: string | null;
+        title: string;
+        body?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailList';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailMarkdownBlock".
+ */
+export interface EmailMarkdownBlock {
+  markdown: string;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailMarkdown';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailDividerBlock".
+ */
+export interface EmailDividerBlock {
+  color: 'border' | 'foreground' | 'primary' | 'accent' | 'white';
+  width?: number | null;
+  align: 'left' | 'center' | 'right' | 'justify';
+  spacing?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailDivider';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailSpacerBlock".
+ */
+export interface EmailSpacerBlock {
+  size: number;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailSpacer';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailCalloutBlock".
+ */
+export interface EmailCalloutBlock {
+  heading?: string | null;
+  body: string;
+  variant: 'accent' | 'primary' | 'neutral';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailCallout';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailArticleImageRightBlock".
+ */
+export interface EmailArticleImageRightBlock {
+  heading: string;
+  body: string;
+  media?: (string | null) | Media;
+  alt?: string | null;
+  url?: string | null;
+  linkLabel?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailArticleImageRight';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailArticleTwoCardsBlock".
+ */
+export interface EmailArticleTwoCardsBlock {
+  cards?:
+    | {
+        media?: (string | null) | Media;
+        alt?: string | null;
+        heading: string;
+        body?: string | null;
+        url?: string | null;
+        linkLabel?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailArticleTwoCards';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailFeatureThreeCenteredBlock".
+ */
+export interface EmailFeatureThreeCenteredBlock {
+  heading: string;
+  paragraphs?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailFeatureThreeCentered';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailBentoGridBlock".
+ */
+export interface EmailBentoGridBlock {
+  heading?: string | null;
+  items?:
+    | {
+        size: 'normal' | 'wide';
+        media?: (string | null) | Media;
+        alt?: string | null;
+        title: string;
+        body?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailBentoGrid';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailFooterOneColumnBlock".
+ */
+export interface EmailFooterOneColumnBlock {
+  heading?: string | null;
+  body?: string | null;
+  address?: string | null;
+  links?:
+    | {
+        label: string;
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  socialLinks?:
+    | {
+        platform: 'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube' | 'flickr' | 'website';
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  towns?:
+    | {
+        town: string;
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  copyright?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'emailFooterOneColumn';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2610,6 +3016,14 @@ export interface BudgetPlanFeatureBlock {
  */
 export interface PageComposableSection {
   title?: string | null;
+  facts?:
+    | {
+        label: string;
+        keyName: string;
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
   tone?: ('plain' | 'muted' | 'accent') | null;
   design?:
     | {
@@ -2631,6 +3045,19 @@ export interface PageComposableSection {
     | null;
   children?:
     | (
+        | PageSectionAccordion
+        | PageSectionTimeline
+        | PageSectionFilter
+        | PageSectionNavigation
+        | PageSectionQuestion
+        | PageSectionCountdown
+        | PageSectionCounter
+        | PageSectionGauge
+        | PageSectionCompare
+        | PageSectionCarousel
+        | PageSectionMap
+        | PageSectionVector
+        | PageSectionCalculator
         | PageSectionHeading
         | PageSectionText
         | PageSectionImage
@@ -2657,6 +3084,213 @@ export interface PageComposableSection {
   id?: string | null;
   blockName?: string | null;
   blockType: 'composableSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionAccordion".
+ */
+export interface PageSectionAccordion {
+  items?:
+    | {
+        label: string;
+        detail?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionAccordion';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionTimeline".
+ */
+export interface PageSectionTimeline {
+  items?:
+    | {
+        date?: string | null;
+        label: string;
+        detail?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionTimeline';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionFilter".
+ */
+export interface PageSectionFilter {
+  items?:
+    | {
+        label: string;
+        category?: string | null;
+        detail?: string | null;
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionFilter';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionNavigation".
+ */
+export interface PageSectionNavigation {
+  items?:
+    | {
+        label: string;
+        anchor?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionNavigation';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionQuestion".
+ */
+export interface PageSectionQuestion {
+  title?: string | null;
+  items?:
+    | {
+        label: string;
+        detail?: string | null;
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionQuestion';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCountdown".
+ */
+export interface PageSectionCountdown {
+  title?: string | null;
+  deadline?: string | null;
+  complete?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionCountdown';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCounter".
+ */
+export interface PageSectionCounter {
+  value?: string | null;
+  prefix?: string | null;
+  suffix?: string | null;
+  title?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionCounter';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionGauge".
+ */
+export interface PageSectionGauge {
+  title?: string | null;
+  value?: string | null;
+  accent?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionGauge';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCompare".
+ */
+export interface PageSectionCompare {
+  before?: (string | null) | Media;
+  after?: (string | null) | Media;
+  first?: string | null;
+  second?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionCompare';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCarousel".
+ */
+export interface PageSectionCarousel {
+  images?: (string | Media)[] | null;
+  title?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionCarousel';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionMap".
+ */
+export interface PageSectionMap {
+  title?: string | null;
+  items?:
+    | {
+        label: string;
+        latitude?: string | null;
+        longitude?: string | null;
+        detail?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionMap';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionVector".
+ */
+export interface PageSectionVector {
+  title?: string | null;
+  items?:
+    | {
+        label: string;
+        path?: string | null;
+        fill?: string | null;
+        stroke?: string | null;
+        x?: string | null;
+        y?: string | null;
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionVector';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCalculator".
+ */
+export interface PageSectionCalculator {
+  title?: string | null;
+  items?:
+    | {
+        label: string;
+        variable?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  formula?: string | null;
+  format?: ('number' | 'dollars' | 'percent') | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sectionCalculator';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2700,6 +3334,14 @@ export interface PageSectionText {
 export interface PageSectionImage {
   image?: (string | null) | Media;
   caption?: string | null;
+  placeholder?: string | null;
+  ratio?: ('original' | '16/9' | '4/3' | '1/1' | '3/4' | '21/9') | null;
+  backdrop?: string | null;
+  ink?: string | null;
+  mode?: ('inline' | 'background') | null;
+  overlay?: string | null;
+  headline?: string | null;
+  summary?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'sectionImage';
@@ -2875,6 +3517,26 @@ export interface PageSectionDivider {
  */
 export interface PageSectionForm {
   form?: (string | null) | Form;
+  appearance?: ('site' | 'outline' | 'soft' | 'underline') | null;
+  accent?: string | null;
+  buttonText?: string | null;
+  surface?: string | null;
+  ink?: string | null;
+  labelColor?: string | null;
+  density?: ('site' | 'compact' | 'roomy') | null;
+  radius?: ('site' | '0' | '6' | '12' | '24') | null;
+  buttonWidth?: ('site' | 'full' | 'fit') | null;
+  fieldStyles?:
+    | {
+        keyName: string;
+        span?: ('site' | 'full' | 'half' | 'third' | 'two-thirds') | null;
+        surface?: string | null;
+        labelColor?: string | null;
+        ink?: string | null;
+        accent?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'sectionForm';
@@ -2908,6 +3570,19 @@ export interface PageSectionBarChart {
 export interface PageSectionCard {
   children?:
     | (
+        | PageSectionAccordion
+        | PageSectionTimeline
+        | PageSectionFilter
+        | PageSectionNavigation
+        | PageSectionQuestion
+        | PageSectionCountdown
+        | PageSectionCounter
+        | PageSectionGauge
+        | PageSectionCompare
+        | PageSectionCarousel
+        | PageSectionMap
+        | PageSectionVector
+        | PageSectionCalculator
         | PageSectionHeading
         | PageSectionText
         | PageSectionImage
@@ -2937,6 +3612,19 @@ export interface PageSectionCard {
 export interface PageSectionStack {
   children?:
     | (
+        | PageSectionAccordion
+        | PageSectionTimeline
+        | PageSectionFilter
+        | PageSectionNavigation
+        | PageSectionQuestion
+        | PageSectionCountdown
+        | PageSectionCounter
+        | PageSectionGauge
+        | PageSectionCompare
+        | PageSectionCarousel
+        | PageSectionMap
+        | PageSectionVector
+        | PageSectionCalculator
         | PageSectionHeading
         | PageSectionText
         | PageSectionImage
@@ -2978,6 +3666,19 @@ export interface PageSectionColumns {
 export interface PageSectionColumn {
   children?:
     | (
+        | PageSectionAccordion
+        | PageSectionTimeline
+        | PageSectionFilter
+        | PageSectionNavigation
+        | PageSectionQuestion
+        | PageSectionCountdown
+        | PageSectionCounter
+        | PageSectionGauge
+        | PageSectionCompare
+        | PageSectionCarousel
+        | PageSectionMap
+        | PageSectionVector
+        | PageSectionCalculator
         | PageSectionHeading
         | PageSectionText
         | PageSectionImage
@@ -3010,6 +3711,19 @@ export interface PageSectionGrid {
   variant?: ('two' | 'three' | 'four') | null;
   children?:
     | (
+        | PageSectionAccordion
+        | PageSectionTimeline
+        | PageSectionFilter
+        | PageSectionNavigation
+        | PageSectionQuestion
+        | PageSectionCountdown
+        | PageSectionCounter
+        | PageSectionGauge
+        | PageSectionCompare
+        | PageSectionCarousel
+        | PageSectionMap
+        | PageSectionVector
+        | PageSectionCalculator
         | PageSectionHeading
         | PageSectionText
         | PageSectionImage
@@ -3052,6 +3766,19 @@ export interface PageSectionTabPanel {
   title?: string | null;
   children?:
     | (
+        | PageSectionAccordion
+        | PageSectionTimeline
+        | PageSectionFilter
+        | PageSectionNavigation
+        | PageSectionQuestion
+        | PageSectionCountdown
+        | PageSectionCounter
+        | PageSectionGauge
+        | PageSectionCompare
+        | PageSectionCarousel
+        | PageSectionMap
+        | PageSectionVector
+        | PageSectionCalculator
         | PageSectionHeading
         | PageSectionText
         | PageSectionImage
@@ -3188,10 +3915,6 @@ export interface Author {
 export interface RepInfo {
   id: string;
   tenant?: (string | null) | Tenant;
-  /**
-   * Domain already set up in TinyURL for this site, without https:// or a path. Each domain belongs to one site.
-   */
-  tinyURLDomain?: string | null;
   officeTitle: string;
   name: string;
   districtNumber: number;
@@ -3259,6 +3982,10 @@ export interface RepInfo {
   mailingAddressCity?: string | null;
   mailingAddressState?: string | null;
   mailingAddressPostalCode?: string | null;
+  /**
+   * Domain already set up in TinyURL for this site, without https:// or a path. Each domain belongs to one site.
+   */
+  tinyURLDomain?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3421,7 +4148,6 @@ export interface StandardMedia {
    */
   title: string;
   bannerImage: string | Media;
-  bannerVideo?: (string | null) | Media;
   /**
    * Align hero text to the left or right side on large screens.
    */
@@ -3435,10 +4161,11 @@ export interface StandardMedia {
    * Controls which side of the image stays visible horizontally when cropped.
    */
   heroImageHorizontalAlign?: ('left' | 'center' | 'right') | null;
-  introVideo?: (string | null) | Media;
   mobileHeadshot: string | Media;
   defaultFeaturedImage: string | Media;
   districtImage?: (string | null) | Media;
+  bannerVideo?: (string | null) | Media;
+  introVideo?: (string | null) | Media;
   updatedAt: string;
   createdAt: string;
 }
@@ -3680,409 +4407,6 @@ export interface Contact {
   lastSyncedToIContactAt?: string | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailHeaderSocialBlock".
- */
-export interface EmailHeaderSocialBlock {
-  logoText: string;
-  subtitle?: string | null;
-  socialLinks?:
-    | {
-        platform: 'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube' | 'flickr' | 'website';
-        url: string;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailHeaderSocial';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailHeadingBlock".
- */
-export interface EmailHeadingBlock {
-  text: string;
-  level: 'h1' | 'h2' | 'h3';
-  align: 'left' | 'center' | 'right';
-  color: 'default' | 'foreground' | 'primary' | 'accent' | 'white';
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailHeading';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailTextBlock".
- */
-export interface EmailTextBlock {
-  text: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  align: 'left' | 'center' | 'right';
-  color: 'default' | 'foreground' | 'primary' | 'accent' | 'white';
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailText';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailInlineLinkBlock".
- */
-export interface EmailInlineLinkBlock {
-  beforeText?: string | null;
-  label: string;
-  url: string;
-  afterText?: string | null;
-  align: 'left' | 'center' | 'right';
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailInlineLink';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailButtonBlock".
- */
-export interface EmailButtonBlock {
-  label: string;
-  url: string;
-  variant: 'primary' | 'accent' | 'outline';
-  align: 'left' | 'center' | 'right';
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailButton';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailTwoButtonBlock".
- */
-export interface EmailTwoButtonBlock {
-  primaryLabel: string;
-  primaryUrl: string;
-  primaryVariant: 'primary' | 'accent' | 'outline';
-  secondaryLabel: string;
-  secondaryUrl: string;
-  secondaryVariant: 'primary' | 'accent' | 'outline';
-  align: 'left' | 'center' | 'right';
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailTwoButtons';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailImageBlock".
- */
-export interface EmailImageBlock {
-  media: string | Media;
-  alt?: string | null;
-  href?: string | null;
-  width?: number | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailImage';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailVideoBlock".
- */
-export interface EmailVideoBlock {
-  title: string;
-  /**
-   * Upload a video file, or leave this blank and use a YouTube URL.
-   */
-  videoMedia?: (string | null) | Media;
-  /**
-   * Paste a YouTube watch, share, shorts, or embed URL.
-   */
-  youtubeUrl?: string | null;
-  /**
-   * Optional. YouTube videos will use the YouTube thumbnail when this is blank.
-   */
-  thumbnailMedia?: (string | null) | Media;
-  thumbnailAlt?: string | null;
-  width?: number | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailVideo';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailGalleryBlock".
- */
-export interface EmailGalleryBlock {
-  layout: 'fourGrid' | 'threeColumns' | 'horizontalGrid' | 'verticalGrid';
-  items?:
-    | {
-        media: string | Media;
-        alt?: string | null;
-        href?: string | null;
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailGallery';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailGridBlock".
- */
-export interface EmailGridBlock {
-  layout: 'oneColumn' | 'twoColumns' | 'twoColumnsLeftWide' | 'twoColumnsRightWide' | 'threeColumns' | 'fourColumns';
-  leftBlocks?:
-    | (
-        | EmailHeadingBlock
-        | EmailTextBlock
-        | EmailInlineLinkBlock
-        | EmailButtonBlock
-        | EmailTwoButtonBlock
-        | EmailImageBlock
-        | EmailVideoBlock
-        | EmailGalleryBlock
-        | EmailListBlock
-        | EmailMarkdownBlock
-        | EmailDividerBlock
-        | EmailSpacerBlock
-        | EmailCalloutBlock
-      )[]
-    | null;
-  centerBlocks?:
-    | (
-        | EmailHeadingBlock
-        | EmailTextBlock
-        | EmailInlineLinkBlock
-        | EmailButtonBlock
-        | EmailTwoButtonBlock
-        | EmailImageBlock
-        | EmailVideoBlock
-        | EmailGalleryBlock
-        | EmailListBlock
-        | EmailMarkdownBlock
-        | EmailDividerBlock
-        | EmailSpacerBlock
-        | EmailCalloutBlock
-      )[]
-    | null;
-  rightBlocks?:
-    | (
-        | EmailHeadingBlock
-        | EmailTextBlock
-        | EmailInlineLinkBlock
-        | EmailButtonBlock
-        | EmailTwoButtonBlock
-        | EmailImageBlock
-        | EmailVideoBlock
-        | EmailGalleryBlock
-        | EmailListBlock
-        | EmailMarkdownBlock
-        | EmailDividerBlock
-        | EmailSpacerBlock
-        | EmailCalloutBlock
-      )[]
-    | null;
-  fourthBlocks?:
-    | (
-        | EmailHeadingBlock
-        | EmailTextBlock
-        | EmailInlineLinkBlock
-        | EmailButtonBlock
-        | EmailTwoButtonBlock
-        | EmailImageBlock
-        | EmailVideoBlock
-        | EmailGalleryBlock
-        | EmailListBlock
-        | EmailMarkdownBlock
-        | EmailDividerBlock
-        | EmailSpacerBlock
-        | EmailCalloutBlock
-      )[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailGrid';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailListBlock".
- */
-export interface EmailListBlock {
-  style: 'simple' | 'imageLeft';
-  items?:
-    | {
-        media?: (string | null) | Media;
-        alt?: string | null;
-        title: string;
-        body?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailList';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailMarkdownBlock".
- */
-export interface EmailMarkdownBlock {
-  markdown: string;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailMarkdown';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailDividerBlock".
- */
-export interface EmailDividerBlock {
-  color: 'border' | 'foreground' | 'primary' | 'accent' | 'white';
-  width?: number | null;
-  align: 'left' | 'center' | 'right' | 'justify';
-  spacing?: number | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailDivider';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailSpacerBlock".
- */
-export interface EmailSpacerBlock {
-  size: number;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailSpacer';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailCalloutBlock".
- */
-export interface EmailCalloutBlock {
-  heading?: string | null;
-  body: string;
-  variant: 'accent' | 'primary' | 'neutral';
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailCallout';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailArticleImageRightBlock".
- */
-export interface EmailArticleImageRightBlock {
-  heading: string;
-  body: string;
-  media?: (string | null) | Media;
-  alt?: string | null;
-  url?: string | null;
-  linkLabel?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailArticleImageRight';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailArticleTwoCardsBlock".
- */
-export interface EmailArticleTwoCardsBlock {
-  cards?:
-    | {
-        media?: (string | null) | Media;
-        alt?: string | null;
-        heading: string;
-        body?: string | null;
-        url?: string | null;
-        linkLabel?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailArticleTwoCards';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailFeatureThreeCenteredBlock".
- */
-export interface EmailFeatureThreeCenteredBlock {
-  heading: string;
-  paragraphs?:
-    | {
-        text: string;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailFeatureThreeCentered';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailBentoGridBlock".
- */
-export interface EmailBentoGridBlock {
-  heading?: string | null;
-  items?:
-    | {
-        size: 'normal' | 'wide';
-        media?: (string | null) | Media;
-        alt?: string | null;
-        title: string;
-        body?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailBentoGrid';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailFooterOneColumnBlock".
- */
-export interface EmailFooterOneColumnBlock {
-  heading?: string | null;
-  body?: string | null;
-  address?: string | null;
-  links?:
-    | {
-        label: string;
-        url: string;
-        id?: string | null;
-      }[]
-    | null;
-  socialLinks?:
-    | {
-        platform: 'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube' | 'flickr' | 'website';
-        url: string;
-        id?: string | null;
-      }[]
-    | null;
-  towns?:
-    | {
-        town: string;
-        url?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  copyright?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'emailFooterOneColumn';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4822,6 +5146,366 @@ export interface PostsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailHeaderSocialBlock_select".
+ */
+export interface EmailHeaderSocialBlockSelect<T extends boolean = true> {
+  logoText?: T;
+  subtitle?: T;
+  socialLinks?:
+    | T
+    | {
+        platform?: T;
+        url?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailHeadingBlock_select".
+ */
+export interface EmailHeadingBlockSelect<T extends boolean = true> {
+  text?: T;
+  level?: T;
+  align?: T;
+  color?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailTextBlock_select".
+ */
+export interface EmailTextBlockSelect<T extends boolean = true> {
+  text?: T;
+  align?: T;
+  color?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailInlineLinkBlock_select".
+ */
+export interface EmailInlineLinkBlockSelect<T extends boolean = true> {
+  beforeText?: T;
+  label?: T;
+  url?: T;
+  afterText?: T;
+  align?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailButtonBlock_select".
+ */
+export interface EmailButtonBlockSelect<T extends boolean = true> {
+  label?: T;
+  url?: T;
+  variant?: T;
+  align?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailTwoButtonBlock_select".
+ */
+export interface EmailTwoButtonBlockSelect<T extends boolean = true> {
+  primaryLabel?: T;
+  primaryUrl?: T;
+  primaryVariant?: T;
+  secondaryLabel?: T;
+  secondaryUrl?: T;
+  secondaryVariant?: T;
+  align?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailImageBlock_select".
+ */
+export interface EmailImageBlockSelect<T extends boolean = true> {
+  media?: T;
+  alt?: T;
+  href?: T;
+  width?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailVideoBlock_select".
+ */
+export interface EmailVideoBlockSelect<T extends boolean = true> {
+  title?: T;
+  videoMedia?: T;
+  youtubeUrl?: T;
+  thumbnailMedia?: T;
+  thumbnailAlt?: T;
+  width?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailGalleryBlock_select".
+ */
+export interface EmailGalleryBlockSelect<T extends boolean = true> {
+  layout?: T;
+  items?:
+    | T
+    | {
+        media?: T;
+        alt?: T;
+        href?: T;
+        caption?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailGridBlock_select".
+ */
+export interface EmailGridBlockSelect<T extends boolean = true> {
+  layout?: T;
+  leftBlocks?:
+    | T
+    | {
+        emailHeading?: T | EmailHeadingBlockSelect<T>;
+        emailText?: T | EmailTextBlockSelect<T>;
+        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
+        emailButton?: T | EmailButtonBlockSelect<T>;
+        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
+        emailImage?: T | EmailImageBlockSelect<T>;
+        emailVideo?: T | EmailVideoBlockSelect<T>;
+        emailGallery?: T | EmailGalleryBlockSelect<T>;
+        emailList?: T | EmailListBlockSelect<T>;
+        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
+        emailDivider?: T | EmailDividerBlockSelect<T>;
+        emailSpacer?: T | EmailSpacerBlockSelect<T>;
+        emailCallout?: T | EmailCalloutBlockSelect<T>;
+      };
+  centerBlocks?:
+    | T
+    | {
+        emailHeading?: T | EmailHeadingBlockSelect<T>;
+        emailText?: T | EmailTextBlockSelect<T>;
+        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
+        emailButton?: T | EmailButtonBlockSelect<T>;
+        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
+        emailImage?: T | EmailImageBlockSelect<T>;
+        emailVideo?: T | EmailVideoBlockSelect<T>;
+        emailGallery?: T | EmailGalleryBlockSelect<T>;
+        emailList?: T | EmailListBlockSelect<T>;
+        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
+        emailDivider?: T | EmailDividerBlockSelect<T>;
+        emailSpacer?: T | EmailSpacerBlockSelect<T>;
+        emailCallout?: T | EmailCalloutBlockSelect<T>;
+      };
+  rightBlocks?:
+    | T
+    | {
+        emailHeading?: T | EmailHeadingBlockSelect<T>;
+        emailText?: T | EmailTextBlockSelect<T>;
+        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
+        emailButton?: T | EmailButtonBlockSelect<T>;
+        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
+        emailImage?: T | EmailImageBlockSelect<T>;
+        emailVideo?: T | EmailVideoBlockSelect<T>;
+        emailGallery?: T | EmailGalleryBlockSelect<T>;
+        emailList?: T | EmailListBlockSelect<T>;
+        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
+        emailDivider?: T | EmailDividerBlockSelect<T>;
+        emailSpacer?: T | EmailSpacerBlockSelect<T>;
+        emailCallout?: T | EmailCalloutBlockSelect<T>;
+      };
+  fourthBlocks?:
+    | T
+    | {
+        emailHeading?: T | EmailHeadingBlockSelect<T>;
+        emailText?: T | EmailTextBlockSelect<T>;
+        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
+        emailButton?: T | EmailButtonBlockSelect<T>;
+        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
+        emailImage?: T | EmailImageBlockSelect<T>;
+        emailVideo?: T | EmailVideoBlockSelect<T>;
+        emailGallery?: T | EmailGalleryBlockSelect<T>;
+        emailList?: T | EmailListBlockSelect<T>;
+        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
+        emailDivider?: T | EmailDividerBlockSelect<T>;
+        emailSpacer?: T | EmailSpacerBlockSelect<T>;
+        emailCallout?: T | EmailCalloutBlockSelect<T>;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailListBlock_select".
+ */
+export interface EmailListBlockSelect<T extends boolean = true> {
+  style?: T;
+  items?:
+    | T
+    | {
+        media?: T;
+        alt?: T;
+        title?: T;
+        body?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailMarkdownBlock_select".
+ */
+export interface EmailMarkdownBlockSelect<T extends boolean = true> {
+  markdown?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailDividerBlock_select".
+ */
+export interface EmailDividerBlockSelect<T extends boolean = true> {
+  color?: T;
+  width?: T;
+  align?: T;
+  spacing?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailSpacerBlock_select".
+ */
+export interface EmailSpacerBlockSelect<T extends boolean = true> {
+  size?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailCalloutBlock_select".
+ */
+export interface EmailCalloutBlockSelect<T extends boolean = true> {
+  heading?: T;
+  body?: T;
+  variant?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailArticleImageRightBlock_select".
+ */
+export interface EmailArticleImageRightBlockSelect<T extends boolean = true> {
+  heading?: T;
+  body?: T;
+  media?: T;
+  alt?: T;
+  url?: T;
+  linkLabel?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailArticleTwoCardsBlock_select".
+ */
+export interface EmailArticleTwoCardsBlockSelect<T extends boolean = true> {
+  cards?:
+    | T
+    | {
+        media?: T;
+        alt?: T;
+        heading?: T;
+        body?: T;
+        url?: T;
+        linkLabel?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailFeatureThreeCenteredBlock_select".
+ */
+export interface EmailFeatureThreeCenteredBlockSelect<T extends boolean = true> {
+  heading?: T;
+  paragraphs?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailBentoGridBlock_select".
+ */
+export interface EmailBentoGridBlockSelect<T extends boolean = true> {
+  heading?: T;
+  items?:
+    | T
+    | {
+        size?: T;
+        media?: T;
+        alt?: T;
+        title?: T;
+        body?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "EmailFooterOneColumnBlock_select".
+ */
+export interface EmailFooterOneColumnBlockSelect<T extends boolean = true> {
+  heading?: T;
+  body?: T;
+  address?: T;
+  links?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        id?: T;
+      };
+  socialLinks?:
+    | T
+    | {
+        platform?: T;
+        url?: T;
+        id?: T;
+      };
+  towns?:
+    | T
+    | {
+        town?: T;
+        url?: T;
+        id?: T;
+      };
+  copyright?: T;
+  id?: T;
+  blockName?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -5672,12 +6356,33 @@ export interface BudgetPlanFeatureBlockSelect<T extends boolean = true> {
  */
 export interface PageComposableSectionSelect<T extends boolean = true> {
   title?: T;
+  facts?:
+    | T
+    | {
+        label?: T;
+        keyName?: T;
+        value?: T;
+        id?: T;
+      };
   tone?: T;
   design?: T;
   inspector?: T;
   children?:
     | T
     | {
+        sectionAccordion?: T | PageSectionAccordionSelect<T>;
+        sectionTimeline?: T | PageSectionTimelineSelect<T>;
+        sectionFilter?: T | PageSectionFilterSelect<T>;
+        sectionNavigation?: T | PageSectionNavigationSelect<T>;
+        sectionQuestion?: T | PageSectionQuestionSelect<T>;
+        sectionCountdown?: T | PageSectionCountdownSelect<T>;
+        sectionCounter?: T | PageSectionCounterSelect<T>;
+        sectionGauge?: T | PageSectionGaugeSelect<T>;
+        sectionCompare?: T | PageSectionCompareSelect<T>;
+        sectionCarousel?: T | PageSectionCarouselSelect<T>;
+        sectionMap?: T | PageSectionMapSelect<T>;
+        sectionVector?: T | PageSectionVectorSelect<T>;
+        sectionCalculator?: T | PageSectionCalculatorSelect<T>;
         sectionHeading?: T | PageSectionHeadingSelect<T>;
         sectionText?: T | PageSectionTextSelect<T>;
         sectionImage?: T | PageSectionImageSelect<T>;
@@ -5700,6 +6405,200 @@ export interface PageComposableSectionSelect<T extends boolean = true> {
         sectionGrid?: T | PageSectionGridSelect<T>;
         sectionTabs?: T | PageSectionTabsSelect<T>;
       };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionAccordion_select".
+ */
+export interface PageSectionAccordionSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        detail?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionTimeline_select".
+ */
+export interface PageSectionTimelineSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        date?: T;
+        label?: T;
+        detail?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionFilter_select".
+ */
+export interface PageSectionFilterSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        category?: T;
+        detail?: T;
+        url?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionNavigation_select".
+ */
+export interface PageSectionNavigationSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        anchor?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionQuestion_select".
+ */
+export interface PageSectionQuestionSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        detail?: T;
+        url?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCountdown_select".
+ */
+export interface PageSectionCountdownSelect<T extends boolean = true> {
+  title?: T;
+  deadline?: T;
+  complete?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCounter_select".
+ */
+export interface PageSectionCounterSelect<T extends boolean = true> {
+  value?: T;
+  prefix?: T;
+  suffix?: T;
+  title?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionGauge_select".
+ */
+export interface PageSectionGaugeSelect<T extends boolean = true> {
+  title?: T;
+  value?: T;
+  accent?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCompare_select".
+ */
+export interface PageSectionCompareSelect<T extends boolean = true> {
+  before?: T;
+  after?: T;
+  first?: T;
+  second?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCarousel_select".
+ */
+export interface PageSectionCarouselSelect<T extends boolean = true> {
+  images?: T;
+  title?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionMap_select".
+ */
+export interface PageSectionMapSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        latitude?: T;
+        longitude?: T;
+        detail?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionVector_select".
+ */
+export interface PageSectionVectorSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        path?: T;
+        fill?: T;
+        stroke?: T;
+        x?: T;
+        y?: T;
+        caption?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionCalculator_select".
+ */
+export interface PageSectionCalculatorSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        variable?: T;
+        value?: T;
+        id?: T;
+      };
+  formula?: T;
+  format?: T;
   id?: T;
   blockName?: T;
 }
@@ -5729,6 +6628,14 @@ export interface PageSectionTextSelect<T extends boolean = true> {
 export interface PageSectionImageSelect<T extends boolean = true> {
   image?: T;
   caption?: T;
+  placeholder?: T;
+  ratio?: T;
+  backdrop?: T;
+  ink?: T;
+  mode?: T;
+  overlay?: T;
+  headline?: T;
+  summary?: T;
   id?: T;
   blockName?: T;
 }
@@ -5847,6 +6754,26 @@ export interface PageSectionDividerSelect<T extends boolean = true> {
  */
 export interface PageSectionFormSelect<T extends boolean = true> {
   form?: T;
+  appearance?: T;
+  accent?: T;
+  buttonText?: T;
+  surface?: T;
+  ink?: T;
+  labelColor?: T;
+  density?: T;
+  radius?: T;
+  buttonWidth?: T;
+  fieldStyles?:
+    | T
+    | {
+        keyName?: T;
+        span?: T;
+        surface?: T;
+        labelColor?: T;
+        ink?: T;
+        accent?: T;
+        id?: T;
+      };
   id?: T;
   blockName?: T;
 }
@@ -5879,6 +6806,19 @@ export interface PageSectionCardSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionAccordion?: T | PageSectionAccordionSelect<T>;
+        sectionTimeline?: T | PageSectionTimelineSelect<T>;
+        sectionFilter?: T | PageSectionFilterSelect<T>;
+        sectionNavigation?: T | PageSectionNavigationSelect<T>;
+        sectionQuestion?: T | PageSectionQuestionSelect<T>;
+        sectionCountdown?: T | PageSectionCountdownSelect<T>;
+        sectionCounter?: T | PageSectionCounterSelect<T>;
+        sectionGauge?: T | PageSectionGaugeSelect<T>;
+        sectionCompare?: T | PageSectionCompareSelect<T>;
+        sectionCarousel?: T | PageSectionCarouselSelect<T>;
+        sectionMap?: T | PageSectionMapSelect<T>;
+        sectionVector?: T | PageSectionVectorSelect<T>;
+        sectionCalculator?: T | PageSectionCalculatorSelect<T>;
         sectionHeading?: T | PageSectionHeadingSelect<T>;
         sectionText?: T | PageSectionTextSelect<T>;
         sectionImage?: T | PageSectionImageSelect<T>;
@@ -5907,6 +6847,19 @@ export interface PageSectionStackSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionAccordion?: T | PageSectionAccordionSelect<T>;
+        sectionTimeline?: T | PageSectionTimelineSelect<T>;
+        sectionFilter?: T | PageSectionFilterSelect<T>;
+        sectionNavigation?: T | PageSectionNavigationSelect<T>;
+        sectionQuestion?: T | PageSectionQuestionSelect<T>;
+        sectionCountdown?: T | PageSectionCountdownSelect<T>;
+        sectionCounter?: T | PageSectionCounterSelect<T>;
+        sectionGauge?: T | PageSectionGaugeSelect<T>;
+        sectionCompare?: T | PageSectionCompareSelect<T>;
+        sectionCarousel?: T | PageSectionCarouselSelect<T>;
+        sectionMap?: T | PageSectionMapSelect<T>;
+        sectionVector?: T | PageSectionVectorSelect<T>;
+        sectionCalculator?: T | PageSectionCalculatorSelect<T>;
         sectionHeading?: T | PageSectionHeadingSelect<T>;
         sectionText?: T | PageSectionTextSelect<T>;
         sectionImage?: T | PageSectionImageSelect<T>;
@@ -5950,6 +6903,19 @@ export interface PageSectionColumnSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionAccordion?: T | PageSectionAccordionSelect<T>;
+        sectionTimeline?: T | PageSectionTimelineSelect<T>;
+        sectionFilter?: T | PageSectionFilterSelect<T>;
+        sectionNavigation?: T | PageSectionNavigationSelect<T>;
+        sectionQuestion?: T | PageSectionQuestionSelect<T>;
+        sectionCountdown?: T | PageSectionCountdownSelect<T>;
+        sectionCounter?: T | PageSectionCounterSelect<T>;
+        sectionGauge?: T | PageSectionGaugeSelect<T>;
+        sectionCompare?: T | PageSectionCompareSelect<T>;
+        sectionCarousel?: T | PageSectionCarouselSelect<T>;
+        sectionMap?: T | PageSectionMapSelect<T>;
+        sectionVector?: T | PageSectionVectorSelect<T>;
+        sectionCalculator?: T | PageSectionCalculatorSelect<T>;
         sectionHeading?: T | PageSectionHeadingSelect<T>;
         sectionText?: T | PageSectionTextSelect<T>;
         sectionImage?: T | PageSectionImageSelect<T>;
@@ -5981,6 +6947,19 @@ export interface PageSectionGridSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionAccordion?: T | PageSectionAccordionSelect<T>;
+        sectionTimeline?: T | PageSectionTimelineSelect<T>;
+        sectionFilter?: T | PageSectionFilterSelect<T>;
+        sectionNavigation?: T | PageSectionNavigationSelect<T>;
+        sectionQuestion?: T | PageSectionQuestionSelect<T>;
+        sectionCountdown?: T | PageSectionCountdownSelect<T>;
+        sectionCounter?: T | PageSectionCounterSelect<T>;
+        sectionGauge?: T | PageSectionGaugeSelect<T>;
+        sectionCompare?: T | PageSectionCompareSelect<T>;
+        sectionCarousel?: T | PageSectionCarouselSelect<T>;
+        sectionMap?: T | PageSectionMapSelect<T>;
+        sectionVector?: T | PageSectionVectorSelect<T>;
+        sectionCalculator?: T | PageSectionCalculatorSelect<T>;
         sectionHeading?: T | PageSectionHeadingSelect<T>;
         sectionText?: T | PageSectionTextSelect<T>;
         sectionImage?: T | PageSectionImageSelect<T>;
@@ -6025,6 +7004,19 @@ export interface PageSectionTabPanelSelect<T extends boolean = true> {
   children?:
     | T
     | {
+        sectionAccordion?: T | PageSectionAccordionSelect<T>;
+        sectionTimeline?: T | PageSectionTimelineSelect<T>;
+        sectionFilter?: T | PageSectionFilterSelect<T>;
+        sectionNavigation?: T | PageSectionNavigationSelect<T>;
+        sectionQuestion?: T | PageSectionQuestionSelect<T>;
+        sectionCountdown?: T | PageSectionCountdownSelect<T>;
+        sectionCounter?: T | PageSectionCounterSelect<T>;
+        sectionGauge?: T | PageSectionGaugeSelect<T>;
+        sectionCompare?: T | PageSectionCompareSelect<T>;
+        sectionCarousel?: T | PageSectionCarouselSelect<T>;
+        sectionMap?: T | PageSectionMapSelect<T>;
+        sectionVector?: T | PageSectionVectorSelect<T>;
+        sectionCalculator?: T | PageSectionCalculatorSelect<T>;
         sectionHeading?: T | PageSectionHeadingSelect<T>;
         sectionText?: T | PageSectionTextSelect<T>;
         sectionImage?: T | PageSectionImageSelect<T>;
@@ -6268,7 +7260,6 @@ export interface WordpressPostsSelect<T extends boolean = true> {
  */
 export interface RepInfoSelect<T extends boolean = true> {
   tenant?: T;
-  tinyURLDomain?: T;
   officeTitle?: T;
   name?: T;
   districtNumber?: T;
@@ -6312,6 +7303,7 @@ export interface RepInfoSelect<T extends boolean = true> {
   mailingAddressCity?: T;
   mailingAddressState?: T;
   mailingAddressPostalCode?: T;
+  tinyURLDomain?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -6395,15 +7387,15 @@ export interface StandardMediaSelect<T extends boolean = true> {
   tenant?: T;
   title?: T;
   bannerImage?: T;
-  bannerVideo?: T;
   heroTextAlign?: T;
   heroTextSize?: T;
   heroImageVerticalAlign?: T;
   heroImageHorizontalAlign?: T;
-  introVideo?: T;
   mobileHeadshot?: T;
   defaultFeaturedImage?: T;
   districtImage?: T;
+  bannerVideo?: T;
+  introVideo?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -6749,10 +7741,10 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "tenants_select".
  */
 export interface TenantsSelect<T extends boolean = true> {
-  isPrivate?: T;
   name?: T;
   slug?: T;
   defaultGraphicTemplate?: T;
+  isPrivate?: T;
   archived?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -6891,366 +7883,6 @@ export interface EmailsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailHeaderSocialBlock_select".
- */
-export interface EmailHeaderSocialBlockSelect<T extends boolean = true> {
-  logoText?: T;
-  subtitle?: T;
-  socialLinks?:
-    | T
-    | {
-        platform?: T;
-        url?: T;
-        id?: T;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailHeadingBlock_select".
- */
-export interface EmailHeadingBlockSelect<T extends boolean = true> {
-  text?: T;
-  level?: T;
-  align?: T;
-  color?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailTextBlock_select".
- */
-export interface EmailTextBlockSelect<T extends boolean = true> {
-  text?: T;
-  align?: T;
-  color?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailInlineLinkBlock_select".
- */
-export interface EmailInlineLinkBlockSelect<T extends boolean = true> {
-  beforeText?: T;
-  label?: T;
-  url?: T;
-  afterText?: T;
-  align?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailButtonBlock_select".
- */
-export interface EmailButtonBlockSelect<T extends boolean = true> {
-  label?: T;
-  url?: T;
-  variant?: T;
-  align?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailTwoButtonBlock_select".
- */
-export interface EmailTwoButtonBlockSelect<T extends boolean = true> {
-  primaryLabel?: T;
-  primaryUrl?: T;
-  primaryVariant?: T;
-  secondaryLabel?: T;
-  secondaryUrl?: T;
-  secondaryVariant?: T;
-  align?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailImageBlock_select".
- */
-export interface EmailImageBlockSelect<T extends boolean = true> {
-  media?: T;
-  alt?: T;
-  href?: T;
-  width?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailVideoBlock_select".
- */
-export interface EmailVideoBlockSelect<T extends boolean = true> {
-  title?: T;
-  videoMedia?: T;
-  youtubeUrl?: T;
-  thumbnailMedia?: T;
-  thumbnailAlt?: T;
-  width?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailGalleryBlock_select".
- */
-export interface EmailGalleryBlockSelect<T extends boolean = true> {
-  layout?: T;
-  items?:
-    | T
-    | {
-        media?: T;
-        alt?: T;
-        href?: T;
-        caption?: T;
-        id?: T;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailGridBlock_select".
- */
-export interface EmailGridBlockSelect<T extends boolean = true> {
-  layout?: T;
-  leftBlocks?:
-    | T
-    | {
-        emailHeading?: T | EmailHeadingBlockSelect<T>;
-        emailText?: T | EmailTextBlockSelect<T>;
-        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
-        emailButton?: T | EmailButtonBlockSelect<T>;
-        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
-        emailImage?: T | EmailImageBlockSelect<T>;
-        emailVideo?: T | EmailVideoBlockSelect<T>;
-        emailGallery?: T | EmailGalleryBlockSelect<T>;
-        emailList?: T | EmailListBlockSelect<T>;
-        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
-        emailDivider?: T | EmailDividerBlockSelect<T>;
-        emailSpacer?: T | EmailSpacerBlockSelect<T>;
-        emailCallout?: T | EmailCalloutBlockSelect<T>;
-      };
-  centerBlocks?:
-    | T
-    | {
-        emailHeading?: T | EmailHeadingBlockSelect<T>;
-        emailText?: T | EmailTextBlockSelect<T>;
-        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
-        emailButton?: T | EmailButtonBlockSelect<T>;
-        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
-        emailImage?: T | EmailImageBlockSelect<T>;
-        emailVideo?: T | EmailVideoBlockSelect<T>;
-        emailGallery?: T | EmailGalleryBlockSelect<T>;
-        emailList?: T | EmailListBlockSelect<T>;
-        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
-        emailDivider?: T | EmailDividerBlockSelect<T>;
-        emailSpacer?: T | EmailSpacerBlockSelect<T>;
-        emailCallout?: T | EmailCalloutBlockSelect<T>;
-      };
-  rightBlocks?:
-    | T
-    | {
-        emailHeading?: T | EmailHeadingBlockSelect<T>;
-        emailText?: T | EmailTextBlockSelect<T>;
-        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
-        emailButton?: T | EmailButtonBlockSelect<T>;
-        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
-        emailImage?: T | EmailImageBlockSelect<T>;
-        emailVideo?: T | EmailVideoBlockSelect<T>;
-        emailGallery?: T | EmailGalleryBlockSelect<T>;
-        emailList?: T | EmailListBlockSelect<T>;
-        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
-        emailDivider?: T | EmailDividerBlockSelect<T>;
-        emailSpacer?: T | EmailSpacerBlockSelect<T>;
-        emailCallout?: T | EmailCalloutBlockSelect<T>;
-      };
-  fourthBlocks?:
-    | T
-    | {
-        emailHeading?: T | EmailHeadingBlockSelect<T>;
-        emailText?: T | EmailTextBlockSelect<T>;
-        emailInlineLink?: T | EmailInlineLinkBlockSelect<T>;
-        emailButton?: T | EmailButtonBlockSelect<T>;
-        emailTwoButtons?: T | EmailTwoButtonBlockSelect<T>;
-        emailImage?: T | EmailImageBlockSelect<T>;
-        emailVideo?: T | EmailVideoBlockSelect<T>;
-        emailGallery?: T | EmailGalleryBlockSelect<T>;
-        emailList?: T | EmailListBlockSelect<T>;
-        emailMarkdown?: T | EmailMarkdownBlockSelect<T>;
-        emailDivider?: T | EmailDividerBlockSelect<T>;
-        emailSpacer?: T | EmailSpacerBlockSelect<T>;
-        emailCallout?: T | EmailCalloutBlockSelect<T>;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailListBlock_select".
- */
-export interface EmailListBlockSelect<T extends boolean = true> {
-  style?: T;
-  items?:
-    | T
-    | {
-        media?: T;
-        alt?: T;
-        title?: T;
-        body?: T;
-        id?: T;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailMarkdownBlock_select".
- */
-export interface EmailMarkdownBlockSelect<T extends boolean = true> {
-  markdown?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailDividerBlock_select".
- */
-export interface EmailDividerBlockSelect<T extends boolean = true> {
-  color?: T;
-  width?: T;
-  align?: T;
-  spacing?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailSpacerBlock_select".
- */
-export interface EmailSpacerBlockSelect<T extends boolean = true> {
-  size?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailCalloutBlock_select".
- */
-export interface EmailCalloutBlockSelect<T extends boolean = true> {
-  heading?: T;
-  body?: T;
-  variant?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailArticleImageRightBlock_select".
- */
-export interface EmailArticleImageRightBlockSelect<T extends boolean = true> {
-  heading?: T;
-  body?: T;
-  media?: T;
-  alt?: T;
-  url?: T;
-  linkLabel?: T;
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailArticleTwoCardsBlock_select".
- */
-export interface EmailArticleTwoCardsBlockSelect<T extends boolean = true> {
-  cards?:
-    | T
-    | {
-        media?: T;
-        alt?: T;
-        heading?: T;
-        body?: T;
-        url?: T;
-        linkLabel?: T;
-        id?: T;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailFeatureThreeCenteredBlock_select".
- */
-export interface EmailFeatureThreeCenteredBlockSelect<T extends boolean = true> {
-  heading?: T;
-  paragraphs?:
-    | T
-    | {
-        text?: T;
-        id?: T;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailBentoGridBlock_select".
- */
-export interface EmailBentoGridBlockSelect<T extends boolean = true> {
-  heading?: T;
-  items?:
-    | T
-    | {
-        size?: T;
-        media?: T;
-        alt?: T;
-        title?: T;
-        body?: T;
-        id?: T;
-      };
-  id?: T;
-  blockName?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "EmailFooterOneColumnBlock_select".
- */
-export interface EmailFooterOneColumnBlockSelect<T extends boolean = true> {
-  heading?: T;
-  body?: T;
-  address?: T;
-  links?:
-    | T
-    | {
-        label?: T;
-        url?: T;
-        id?: T;
-      };
-  socialLinks?:
-    | T
-    | {
-        platform?: T;
-        url?: T;
-        id?: T;
-      };
-  towns?:
-    | T
-    | {
-        town?: T;
-        url?: T;
-        id?: T;
-      };
-  copyright?: T;
-  id?: T;
-  blockName?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

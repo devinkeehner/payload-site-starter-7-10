@@ -56,3 +56,25 @@ export function scrollUnsteadyPreview(container: HTMLElement | null, target: Pre
   win.scrollTo({ top: Math.max(0, Math.min(top, scroll.scrollHeight - win.innerHeight)), behavior: 'instant' })
   return readUnsteadyPreview(container)
 }
+
+export function designDiagnostics(container:HTMLElement|null){
+ const {mount,win}=previewCanvas(container)
+ const rgb=(value:string)=>value.match(/^rgb\((\d+), (\d+), (\d+)\)$/)?.slice(1).map(Number)
+ const luminance=(v:number[])=>v.reduce((sum,c,i)=>{
+    const x=c/255
+    return sum+([.2126,.7152,.0722][i]??0)*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+ },0)
+ return {width:win.innerWidth,blocks:Array.from(mount.querySelectorAll<HTMLElement>('[data-unsteady-block]')).slice(0,120).map(el=>{
+   const rect=el.getBoundingClientRect(),node=el.querySelector('p,h2,h3,h4,a,label')??el
+   const style=win.getComputedStyle(node)
+   let parent:Element|null=node,bg=''
+   while(parent){
+     const s=win.getComputedStyle(parent)
+     if(s.backgroundImage!=='none')break
+     if(s.backgroundColor!=='rgba(0, 0, 0, 0)'){bg=s.backgroundColor;break}
+     parent=parent.parentElement
+   }
+   const a=rgb(style.color),b=rgb(bg),ratio=a&&b?(luminance(a)+.05)/(luminance(b)+.05):undefined
+   return {id:el.dataset.unsteadyBlock,width:Math.round(rect.width),height:Math.round(rect.height),overflow:el.scrollWidth>el.clientWidth+1||rect.right>win.innerWidth+1||rect.left< -1,fontSize:style.fontSize,color:style.color,background:bg,contrast:ratio?Number(Math.max(ratio,1/ratio).toFixed(2)):null}
+ })}
+}

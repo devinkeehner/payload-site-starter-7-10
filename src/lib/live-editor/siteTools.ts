@@ -1,3 +1,6 @@
+import {properties} from '@/components/blocks/composable-section/DesignedSection'
+import {z} from 'zod-v4'
+import {designResourceDefinitions} from './designResourceSchemas'
 import { collectSectionSchemas, PAGE_SECTION, type SectionTemplate } from '@/lib/live-editor/pageSections'
 import { findBlock, insertBlock, ROOT_SLOT } from '@/lib/live-editor/document'
 import { applyEditorCommand, readEditorCatalog, readEditorSnapshot, type EditorAgentState, type EditorCommandResult } from '@/lib/live-editor/agent'
@@ -10,6 +13,8 @@ export type UnsteadyAgentBinding = {
   getState: () => EditorAgentState
   /** Apply through the editor's normal undo history and synchronously update its state ref. */
   commit: (result: EditorCommandResult) => void
+  diagnostics?:()=>unknown
+  resource?: (name:string,args:unknown,signal?:AbortSignal)=>Promise<unknown>
   searchMedia?: (kind: 'image' | 'video' | 'document', query: string) => Promise<unknown>
   stageSitePreview?: (state: EditorAgentState, signal?: AbortSignal) => Promise<{ url: string; revision: number }>
   sections?: { save: (name: string, section: SectionTemplate['section']) => Promise<SectionTemplate> }
@@ -74,7 +79,8 @@ const controlRowFields = {
   type: 'array', minItems: 1, maxItems: 16, uniqueItems: true, items: designTargetName,
   description: 'For a repeating field, show only these editable fields on each existing row, in this order. Omit to show the full array editor.',
 }
-const sectionControlsSchema = { type: 'array', maxItems: 16, items: inputSchema({
+const factsSchema={type:'array',maxItems:32,items:inputSchema({keyName:{type:'string',pattern:'^[A-Za-z0-9_-]{1,64}$'},label:designTargetName,value:{type:'string',maxLength:500}},['keyName','label','value'])}
+const sectionControlsSchema = { type: 'array', maxItems: 64, items: inputSchema({
   label: designTargetName,
   target: { oneOf: [
     inputSchema({ block: { ...designTargetName, description: 'Unique blockName within this section. Omit for the section itself.' }, field: designTargetName, rowFields: controlRowFields }, ['field']),
@@ -102,7 +108,7 @@ const editDesignStylesSchema = inputSchema({
           inputSchema({ path: { type: 'array', maxItems: 7, items: designIndex } }, ['path']),
         ],
       },
-      viewport: { type: 'string', enum: ['mobile', 'tablet'], description: 'Optional size-specific override. Supported styles: gridTemplateColumns, gap, padding, width, maxWidth, alignItems, textAlign. Omit for base styles.' },
+      viewport: { type: 'string', enum: ['mobile', 'tablet'], description: 'Optional size-specific override. All design styles are supported. Omit for base styles.' },
       style: {
         type: 'object', minProperties: 1, additionalProperties: { type: 'string', minLength: 1, maxLength: 120 },
         description: 'Supported camelCase design styles to merge into this node, e.g. {"maxWidth":"26rem"}.',
@@ -246,6 +252,54 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     }),
   })
   if (isPage) {
+    const read={readOnlyHint:true,untrustedContentHint:false,consequentialHint:false}
+    tools.push({
+      name:'live_editor_design_guide', title:'Read design capabilities',description:'Read responsive layout, movement, form styling, image placeholder and editable content conventions.',
+      annotations:read,inputSchema:inputSchema({}),execute:execute(()=>({
+        properties,limits:{fields:64,controls:64,bars:50,nodes:256,depth:8},
+        layout:'Use style, responsive.mobile, responsive.tablet, hover and animation:{effect:fadeUp|fade|slide|zoom,duration:500,delay:0,stagger:80,once:true}. Use gradients for backgroundImage. For imagery use sectionImage mode background and overlay hex. In markup use style-hover and reveal.',
+        content:'Use short descriptive refs. Pin named controls with plain labels for frequently changed facts, deadlines, links, images and chart rows. Other content is automatically grouped. For repeated content define facts:[{keyName:"deadline",label:"Application deadline",value:"June 1"}] once on a section, then use {{page.deadline}} across sections. Use {{ref}} in plain headings and labels to reuse a named text field. Redesign with the same refs.',
+        images:'Use <wg-image ref="cover" placeholder="Town hall" ratio="16/9" backdrop="#E2E8F0" ink="#334155"/> until an image ID is assigned.',
+        forms:'Find or create, then bind sectionForm.form to the returned formId. Editing a shared form affects all embeds. Style this placement with appearance, density, radius, accent, buttonWidth, surface, ink, labelColor, buttonText and fieldStyles rows keyed by keyName from find_forms. Read the schema first.',
+        widgets:'Read section element schemas for native interactive elements. Use calculator expressions with named numeric inputs, parentheses and + - * /. Use sectionVector for bounded path diagrams. No scripts or external CSS.'
+      }))
+    },{
+      name:'live_editor_batch',title:'Apply page changes together',description:'One undo step for 1–24 page commands. Accepts edit_draft commands, insert_section or design_section with section, and redesign_section with blockId and layout retaining all named fields and controls. No shared resources or saves.',
+      inputSchema:inputSchema({expectedRevision:revisionSchema,commands:{type:'array',minItems:1,maxItems:24,items:{type:'object'}}},['expectedRevision','commands']),
+      annotations:{...read,readOnlyHint:false,untrustedContentHint:true},execute:execute(value=>{
+        const {expectedRevision,commands}=inputObject(value,['expectedRevision','commands'])
+        const current=stateNow()
+        if(!Array.isArray(commands)||!commands.length||commands.length>24||JSON.stringify(commands).length>200000)throw new Error('Use 1–24 commands up to 200 KB.')
+        let document=current.document
+        const ids=[]
+        for(const command of commands){
+          const result=applyEditorCommand(document,command,{...current,expectedRevision:expectedRevision as number})
+          document=result.document
+          ids.push(result.selectedId)
+        }
+        if(document!==current.document){
+          const revision=current.revision+1
+          binding.commit({document,revision,selectedId:ids.at(-1)??null})
+          minimumRevision=revision
+        }
+        return {revision:document===current.document?current.revision:minimumRevision,ids}
+      })
+    })
+    if(binding.diagnostics)tools.push({name:'live_editor_diagnostics',title:'Inspect layout and legibility',description:'Read canvas element sizes, text colors, typography, contrast estimates and overflow. Use the site preview for final review.',annotations:{...read,untrustedContentHint:true},inputSchema:inputSchema({}),execute:execute(()=>binding.diagnostics!())})
+    const resource=binding.resource
+    if(resource) tools.push({
+      name:'live_editor_upload_image',title:'Add an image to the media library',
+      description:'Save an approved PNG, JPEG or WebP data URL (up to 10 MB) to this site immediately. Returns a mediaId for a sectionImage. Use a placeholder if no artwork is available.',
+      annotations:{readOnlyHint:false,untrustedContentHint:true,consequentialHint:true},
+      inputSchema:inputSchema({dataURL:{type:'string',maxLength:14000000},alt:{type:'string',minLength:1,maxLength:500}},['dataURL','alt']),
+      execute:execute((args,signal)=>resource('live_editor_upload_image',inputObject(args,['dataURL','alt']),signal))
+    })
+    if(resource) for(const def of designResourceDefinitions){
+      const readOnlyHint=['live_editor_browse_gallery','live_editor_find_forms'].includes(def.name)
+      tools.push({name:def.name,title:def.title,description:def.description,inputSchema:z.toJSONSchema(def.schema),
+        annotations:{readOnlyHint,untrustedContentHint:true,consequentialHint:!readOnlyHint},
+        execute:execute((args,signal)=>resource(def.name,def.schema.parse(args),signal))})
+    }
     const stagePreview = binding.stageSitePreview
     if (stagePreview) tools.push({
       name: 'live_editor_stage_site_preview', title: 'Get a website preview of the unsaved draft',
@@ -291,14 +345,14 @@ export function createUnsteadyAgentTools(binding: UnsteadyAgentBinding, lifetime
     })
     tools.push({
       name: 'live_editor_design_section', title: 'Design a section and its editable fields',
-      description: 'Create an editable section as one local undo step. Send title plus markup, or title plus layout and fields. For markup, use one closed div, header, aside, section or footer with nested containers and native field tags. Example: <section style="display: grid; grid-template-columns: 1.45fr 1fr"><wg-heading ref="title">Budget overview</wg-heading><wg-video ref="video" youtube-url="https://youtu.be/123456789ab" style="max-width: 26rem" /></section>. Each wg-* tag needs a unique ref within the section. Use wg-heading (level optional), wg-text, wg-link and wg-button (href), wg-image (image ID, optional caption), wg-video (youtube-url or file ID, optional caption), wg-icon (symbol, size, color), or wg-form (form ID). Quote attributes and close all tags. Use id for jump links, style for CSS declarations, and style-mobile or style-tablet for responsive overrides. For JSON, layout nodes are {tag?,style?,responsive?,children} or {field,style?,responsive?}; bind each field to {name,element} with a native leaf blockType such as sectionBarChart. To pin left-panel controls at creation, add controls like [{label:"Video width",target:{layout:{field:"video"},property:"maxWidth"}}]. For a content control, use target {block:"chart",field:"bars"}, where block is the field ref or name. Use camelCase JSON styles and anchor for jump links. Responsive styles support grid template columns, gap, padding, width, max width, align items and text align. Phone grids stack by default, and tablet uses base styles unless overridden. Group each card in its own container. ' + designBrandGuidance + ' Use aligned gutters and cap reading and media widths. Review the unsaved website preview at desktop, tablet and phone widths. This tool changes the local draft only.',
+      description: 'Create an editable section as one local undo step. Send title plus markup, or title plus layout and fields. For markup, use one closed div, header, aside, section or footer with nested containers and native field tags. Example: <section style="display: grid; grid-template-columns: 1.45fr 1fr"><wg-heading ref="title">Budget overview</wg-heading><wg-video ref="video" youtube-url="https://youtu.be/123456789ab" style="max-width: 26rem" /></section>. Each wg-* tag needs a unique ref within the section. Use wg-heading (level optional), wg-text, wg-link and wg-button (href), wg-image (image ID, optional caption), wg-video (youtube-url or file ID, optional caption), wg-icon (symbol, size, color), or wg-form (form ID). Quote attributes and close all tags. Use id for jump links, style for CSS declarations, and style-mobile or style-tablet for responsive overrides. For JSON, layout nodes are {tag?,style?,responsive?,children} or {field,style?,responsive?}; bind each field to {name,element} with a native leaf blockType such as sectionBarChart. To pin left-panel controls at creation, add controls like [{label:"Video width",target:{layout:{field:"video"},property:"maxWidth"}}]. For a content control, use target {block:"chart",field:"bars"}, where block is the field ref or name. Use camelCase JSON styles and anchor for jump links. All allowed styles accept responsive overrides. Use live_editor_design_guide for supported styles, interactions and human editing guidance. Phone grids stack by default, and tablet uses base styles unless overridden. Group each card in its own container. ' + designBrandGuidance + ' Use aligned gutters and cap reading and media widths. Review the unsaved website preview at desktop, tablet and phone widths. This tool changes the local draft only.',
       inputSchema: inputSchema({
         expectedRevision: revisionSchema, beforeId: idSchema,
         section: { oneOf: [
-          inputSchema({ title: { type: 'string' }, markup: { type: 'string', minLength: 1, maxLength: MAX_DESIGN_MARKUP }, controls: sectionControlsSchema }, ['title', 'markup']),
+          inputSchema({ title: { type: 'string' }, facts:factsSchema, markup: { type: 'string', minLength: 1, maxLength: MAX_DESIGN_MARKUP }, controls: sectionControlsSchema }, ['title', 'markup']),
           inputSchema({
-            title: { type: 'string' }, layout: { type: 'object' }, controls: sectionControlsSchema,
-            fields: { type: 'array', maxItems: 16, items: inputSchema({ name: { type: 'string' }, element: { type: 'object' } }, ['name', 'element']) },
+            title: { type: 'string' }, layout: { type: 'object' }, facts:factsSchema, controls: sectionControlsSchema,
+            fields: { type: 'array', maxItems: 64, items: inputSchema({ name: { type: 'string' }, element: { type: 'object' } }, ['name', 'element']) },
           }, ['title', 'layout', 'fields']),
         ] },
       }, ['expectedRevision', 'section']),

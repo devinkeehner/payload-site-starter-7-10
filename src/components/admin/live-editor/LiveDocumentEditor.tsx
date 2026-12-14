@@ -16,6 +16,8 @@ import { getFormSettingsSchema, liveEditorVariants, type LiveEditorKind } from '
 import { LiveEmailBlockRenderer } from './LiveEmailBlockRenderer'
 import { LiveEmailInlineText } from './LiveEmailInlineText'
 import { LiveEmailFields } from './LiveEmailFields'
+import {readPageFacts,withFacts} from '@/components/blocks/composable-section/pageFacts'
+import { designDiagnostics } from './previewNavigation'
 import { LiveSectionControls } from './LiveSectionControls'
 import { designSlotId, findUnsteadyCanvasElement, useUnsteadyDrag, type DesignPosition, type DragItem, type DropTarget } from './useUnsteadyDrag'
 import { useUnsteadyHistory } from './useUnsteadyHistory'
@@ -99,6 +101,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
   const scroller = useRef<HTMLDivElement>(null)
   const workspace = useRef<HTMLDivElement>(null)
   const { slots, dropCache } = useMemo(() => ({ slots: getSlots(page, { schemas }), dropCache: new Map<string, boolean>() }), [page, schemas])
+  const facts=useMemo(()=>readPageFacts(page.layout),[page.layout])
   const resolveMedia = useLiveEmailMedia(apiURL, slots, schemas)
   const currentBlock = selected ? findBlock(page, selected, { schemas }) : undefined
   const currentSchema = findBlockSchema(currentBlock?.blockType, schemas)
@@ -223,6 +226,28 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
 
   const agentBinding: UnsteadyAgentBinding = {
     ...(kind === 'page' ? {
+      diagnostics:()=>designDiagnostics(scroller.current),
+      resource: async (name,args,signal)=>{
+        if(name==='live_editor_upload_image'){
+          const {dataURL,alt}=args as {dataURL:string;alt:string}
+          if(typeof dataURL!=='string'||dataURL.length>14000000||typeof alt!=='string'||!alt.trim()||alt.length>500)throw new Error('Use a small image and descriptive alt text.')
+          const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(dataURL)
+          if(!match)throw new Error('Expected a PNG, JPEG or WebP data URL.')
+          const bytes=Uint8Array.from(atob(match[2]!),c=>c.charCodeAt(0))
+          const form=new FormData()
+          form.set('file',new Blob([bytes],{type:'image/'+match[1]}),'design-'+crypto.randomUUID()+'.'+match[1])
+          form.set('alt',alt.trim())
+          const response=await fetch(apiURL+'/media',{method:'POST',body:form,signal})
+          const result=await response.json()
+          if(!response.ok||!result.resource?.id)throw new Error(result.error||'Upload failed.')
+          return {mediaId:result.resource.id}
+        }
+        const res=await fetch(apiURL+'/resources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args}),signal})
+        const data=await res.json()
+        if(!res.ok) throw new Error(data.error||'Could not access the site library.')
+        if(name==='live_editor_edit_form')window.dispatchEvent(new Event('live-form-updated'))
+        return data
+      },
       sections: { save: pageLibrary.save },
       stageSitePreview: (state, signal) => stageSitePreview(apiURL, state, signal),
       searchMedia: async (mediaKind, query) => {
@@ -392,7 +417,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
       {moveMenu === id && <LiveEmailMoveMenu id={id} label={label} onClose={() => setMoveMenu(null)}>
         {slots.filter(slot => canDrop({ kind: 'block', id, label }, { slotId: slot.id, index: slot.items.length })).map(slot => <button key={slot.id} type="button" onClick={() => attempt(() => { measure(); move(id, { slotId: slot.id, index: slot.items.length }) })}><Move size={13} />{slot.label}</button>)}
       </LiveEmailMoveMenu>}
-      <LiveEmailBlockRenderer block={block} schemas={schemas} kind={kind} insideRow={source?.path !== ROOT_SLOT.path} resolveMedia={resolveMedia} postContent={page.content}
+      <LiveEmailBlockRenderer block={kind==='page'&&block.blockType!==PAGE_SECTION?withFacts(block,facts):block} schemas={schemas} kind={kind} insideRow={source?.path !== ROOT_SLOT.path} resolveMedia={resolveMedia} postContent={page.content}
         renderDesignField={(field, _, path, siblingCount) => renderBlock(field, path && { sectionId: id, path, siblingCount: siblingCount ?? 1 })}
         designNodeControls={(node, path, siblingCount) => {
           const index = path.at(-1)
@@ -422,7 +447,10 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
         renderText={(owner, field, path, storage, fieldLabel) => {
           const address = captureTextAddress(block, path)
           const key = `${id}:${JSON.stringify(address)}`
-          return <LiveEmailInlineText key={key} owner={owner} field={field} path={path} blockType={String(block.blockType)} label={fieldLabel || field} storage={storage}
+          const sourceBlock=currentSlotOwner&&String(currentBlock?.id)===id?currentBlock:source?.items.find(item=>String(item.id)===id)
+          const raw=sourceBlock?.[field]
+          const bound=kind==='page'&&raw!==undefined&&JSON.stringify(raw).includes('{{')
+          return <LiveEmailInlineText key={key} owner={bound&&activeText===key&&sourceBlock?sourceBlock:owner} field={field} path={path} blockType={String(block.blockType)} label={fieldLabel || field} storage={storage}
             active={activeText === key} onActivate={() => { setActiveText(key); setSelected(id); setMoveMenu(null) }}
             onAction={action => updateText(id, address, storage, action)} toolbarTarget={toolbarTarget} lexicalBlockSchemas={lexicalBlockSchemas} />
         }} />
@@ -579,7 +607,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
                 ? <p>Uses the rich text from the post’s Editor tab.</p>
                 : <p>{kind === 'form' || currentSchema.slug.startsWith('post') ? 'Edit the block fields here.' : 'Edit text on the canvas or adjust details here.'}</p>}
             </div></div>
-            {currentSchema.slug === PAGE_SECTION && <LiveSectionControls section={currentBlock} schemas={schemas} lexicalBlockSchemas={lexicalBlockSchemas}
+            {currentSchema.slug === PAGE_SECTION && <LiveSectionControls key={selected} section={currentBlock} schemas={schemas} lexicalBlockSchemas={lexicalBlockSchemas}
               onFieldChange={(blockId, name, value) => attempt(() => {
                 history.commit(updateBlock(getCurrent().document, blockId, { [name]: value }, { schemas }).document)
               })}
@@ -604,9 +632,12 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
               <label>Reusable section name<input value={sectionName} onChange={event => setSectionName(event.target.value)} maxLength={100} required /></label>
               <button type="submit" disabled={savingSection || !sectionName.trim() || !Array.isArray(currentBlock.children) || !currentBlock.children.length}>{savingSection ? 'Saving section…' : 'Save as Section'}</button>
             </form>}
-            <LiveEmailFields key={selected!} schema={inspectorSchema} value={currentBlock} lexicalBlockSchemas={lexicalBlockSchemas}
+            {(() => {
+              const fields=<LiveEmailFields key={selected!} schema={inspectorSchema} value={currentBlock} lexicalBlockSchemas={lexicalBlockSchemas}
               onChange={next => attempt(() => history.commit(updateBlock(getCurrent().document, selected!, next, { schemas }).document))}
               onArrayAction={action => attempt(() => { setActiveText(null); measure(); history.commit(editOwnedArray(getCurrent().document, selected!, action.path, action, { schemas }).document) })} />
+              return currentSchema.slug===PAGE_SECTION?<details><summary>Advanced section settings</summary>{fields}</details>:fields
+            })()}
           </> : panel === 'fields' && <p className={styles.emptyState}>Select a block in the {kind}.</p>}
           {panel === 'layers' && <>
             <div className={styles.panelTitle}><h2>{variant.label} structure</h2></div>

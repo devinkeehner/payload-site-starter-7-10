@@ -90,7 +90,7 @@ describe('section authoring markup', () => {
     ['<section><wg-heading ref="copy" onclick="run()">Test</wg-heading></section>', /Unsupported attribute/],
     ['<section><wg-text ref="copy">Test <b>this</b></wg-text></section>', /plain text/],
     ['<section style="background-color: url(example.com)"><wg-text ref="copy">Test</wg-text></section>', /Unsupported design style/],
-    ['<section style-mobile="color: red"><wg-text ref="copy">Test</wg-text></section>', /Unsupported responsive/],
+    ['<section style-mobile="behavior: red"><wg-text ref="copy">Test</wg-text></section>', /Unsupported design style/],
     ['<section><wg-link ref="link" href="javascript:alert(1)">Test</wg-link></section>', /site-relative/],
     ['<section><wg-text ref="copy">First</wg-text><wg-text ref="copy">Second</wg-text></section>', /unique editable field/],
   ])('rejects unsupported markup %s', (markup, error) => {

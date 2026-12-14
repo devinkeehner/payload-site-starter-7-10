@@ -49,6 +49,69 @@
 @container (width < 36rem) {
   .designNode[data-design-responsive] {
     --design-active-gap: var(--design-mobile-gap);
+    --design-active-backgroundImage: var(--design-mobile-backgroundImage);
+    --design-active-backgroundPosition: var(--design-mobile-backgroundPosition);
+    --design-active-backgroundSize: var(--design-mobile-backgroundSize);
+    --design-active-backgroundRepeat: var(--design-mobile-backgroundRepeat);
+    --design-active-backgroundBlendMode: var(--design-mobile-backgroundBlendMode);
+    --design-active-position: var(--design-mobile-position);
+    --design-active-top: var(--design-mobile-top);
+    --design-active-bottom: var(--design-mobile-bottom);
+    --design-active-left: var(--design-mobile-left);
+    --design-active-right: var(--design-mobile-right);
+    --design-active-inset: var(--design-mobile-inset);
+    --design-active-zIndex: var(--design-mobile-zIndex);
+    --design-active-overflow: var(--design-mobile-overflow);
+    --design-active-isolation: var(--design-mobile-isolation);
+    --design-active-borderLeft: var(--design-mobile-borderLeft);
+    --design-active-borderRight: var(--design-mobile-borderRight);
+    --design-active-boxShadow: var(--design-mobile-boxShadow);
+    --design-active-textShadow: var(--design-mobile-textShadow);
+    --design-active-transform: var(--design-mobile-transform);
+    --design-active-transformOrigin: var(--design-mobile-transformOrigin);
+    --design-active-transition: var(--design-mobile-transition);
+    --design-active-opacity: var(--design-mobile-opacity);
+    --design-active-clipPath: var(--design-mobile-clipPath);
+    --design-active-aspectRatio: var(--design-mobile-aspectRatio);
+    --design-active-objectFit: var(--design-mobile-objectFit);
+    --design-active-objectPosition: var(--design-mobile-objectPosition);
+    --design-active-height: var(--design-mobile-height);
+    --design-active-minWidth: var(--design-mobile-minWidth);
+    --design-active-maxHeight: var(--design-mobile-maxHeight);
+    --design-active-gridColumn: var(--design-mobile-gridColumn);
+    --design-active-gridRow: var(--design-mobile-gridRow);
+    --design-active-gridTemplateRows: var(--design-mobile-gridTemplateRows);
+    --design-active-justifyItems: var(--design-mobile-justifyItems);
+    --design-active-justifySelf: var(--design-mobile-justifySelf);
+    --design-active-order: var(--design-mobile-order);
+    --design-active-flex: var(--design-mobile-flex);
+    --design-active-overflowWrap: var(--design-mobile-overflowWrap);
+    --design-active-display: var(--design-mobile-display);
+    --design-active-columnGap: var(--design-mobile-columnGap);
+    --design-active-rowGap: var(--design-mobile-rowGap);
+    --design-active-flexDirection: var(--design-mobile-flexDirection);
+    --design-active-flexWrap: var(--design-mobile-flexWrap);
+    --design-active-alignContent: var(--design-mobile-alignContent);
+    --design-active-justifyContent: var(--design-mobile-justifyContent);
+    --design-active-alignSelf: var(--design-mobile-alignSelf);
+    --design-active-paddingBlock: var(--design-mobile-paddingBlock);
+    --design-active-paddingInline: var(--design-mobile-paddingInline);
+    --design-active-margin: var(--design-mobile-margin);
+    --design-active-marginBlock: var(--design-mobile-marginBlock);
+    --design-active-marginInline: var(--design-mobile-marginInline);
+    --design-active-minHeight: var(--design-mobile-minHeight);
+    --design-active-backgroundColor: var(--design-mobile-backgroundColor);
+    --design-active-color: var(--design-mobile-color);
+    --design-active-border: var(--design-mobile-border);
+    --design-active-borderTop: var(--design-mobile-borderTop);
+    --design-active-borderBottom: var(--design-mobile-borderBottom);
+    --design-active-borderRadius: var(--design-mobile-borderRadius);
+    --design-active-fontFamily: var(--design-mobile-fontFamily);
+    --design-active-fontSize: var(--design-mobile-fontSize);
+    --design-active-fontWeight: var(--design-mobile-fontWeight);
+    --design-active-lineHeight: var(--design-mobile-lineHeight);
+    --design-active-letterSpacing: var(--design-mobile-letterSpacing);
+    --design-active-textTransform: var(--design-mobile-textTransform);
     --design-active-padding: var(--design-mobile-padding);
     --design-active-width: var(--design-mobile-width);
     --design-active-maxWidth: var(--design-mobile-maxWidth);
@@ -60,6 +123,69 @@
 @container (36rem <= width < 64rem) {
   .designNode[data-design-responsive] {
     --design-active-gap: var(--design-tablet-gap);
+    --design-active-backgroundImage: var(--design-tablet-backgroundImage);
+    --design-active-backgroundPosition: var(--design-tablet-backgroundPosition);
+    --design-active-backgroundSize: var(--design-tablet-backgroundSize);
+    --design-active-backgroundRepeat: var(--design-tablet-backgroundRepeat);
+    --design-active-backgroundBlendMode: var(--design-tablet-backgroundBlendMode);
+    --design-active-position: var(--design-tablet-position);
+    --design-active-top: var(--design-tablet-top);
+    --design-active-bottom: var(--design-tablet-bottom);
+    --design-active-left: var(--design-tablet-left);
+    --design-active-right: var(--design-tablet-right);
+    --design-active-inset: var(--design-tablet-inset);
+    --design-active-zIndex: var(--design-tablet-zIndex);
+    --design-active-overflow: var(--design-tablet-overflow);
+    --design-active-isolation: var(--design-tablet-isolation);
+    --design-active-borderLeft: var(--design-tablet-borderLeft);
+    --design-active-borderRight: var(--design-tablet-borderRight);
+    --design-active-boxShadow: var(--design-tablet-boxShadow);
+    --design-active-textShadow: var(--design-tablet-textShadow);
+    --design-active-transform: var(--design-tablet-transform);
+    --design-active-transformOrigin: var(--design-tablet-transformOrigin);
+    --design-active-transition: var(--design-tablet-transition);
+    --design-active-opacity: var(--design-tablet-opacity);
+    --design-active-clipPath: var(--design-tablet-clipPath);
+    --design-active-aspectRatio: var(--design-tablet-aspectRatio);
+    --design-active-objectFit: var(--design-tablet-objectFit);
+    --design-active-objectPosition: var(--design-tablet-objectPosition);
+    --design-active-height: var(--design-tablet-height);
+    --design-active-minWidth: var(--design-tablet-minWidth);
+    --design-active-maxHeight: var(--design-tablet-maxHeight);
+    --design-active-gridColumn: var(--design-tablet-gridColumn);
+    --design-active-gridRow: var(--design-tablet-gridRow);
+    --design-active-gridTemplateRows: var(--design-tablet-gridTemplateRows);
+    --design-active-justifyItems: var(--design-tablet-justifyItems);
+    --design-active-justifySelf: var(--design-tablet-justifySelf);
+    --design-active-order: var(--design-tablet-order);
+    --design-active-flex: var(--design-tablet-flex);
+    --design-active-overflowWrap: var(--design-tablet-overflowWrap);
+    --design-active-display: var(--design-tablet-display);
+    --design-active-columnGap: var(--design-tablet-columnGap);
+    --design-active-rowGap: var(--design-tablet-rowGap);
+    --design-active-flexDirection: var(--design-tablet-flexDirection);
+    --design-active-flexWrap: var(--design-tablet-flexWrap);
+    --design-active-alignContent: var(--design-tablet-alignContent);
+    --design-active-justifyContent: var(--design-tablet-justifyContent);
+    --design-active-alignSelf: var(--design-tablet-alignSelf);
+    --design-active-paddingBlock: var(--design-tablet-paddingBlock);
+    --design-active-paddingInline: var(--design-tablet-paddingInline);
+    --design-active-margin: var(--design-tablet-margin);
+    --design-active-marginBlock: var(--design-tablet-marginBlock);
+    --design-active-marginInline: var(--design-tablet-marginInline);
+    --design-active-minHeight: var(--design-tablet-minHeight);
+    --design-active-backgroundColor: var(--design-tablet-backgroundColor);
+    --design-active-color: var(--design-tablet-color);
+    --design-active-border: var(--design-tablet-border);
+    --design-active-borderTop: var(--design-tablet-borderTop);
+    --design-active-borderBottom: var(--design-tablet-borderBottom);
+    --design-active-borderRadius: var(--design-tablet-borderRadius);
+    --design-active-fontFamily: var(--design-tablet-fontFamily);
+    --design-active-fontSize: var(--design-tablet-fontSize);
+    --design-active-fontWeight: var(--design-tablet-fontWeight);
+    --design-active-lineHeight: var(--design-tablet-lineHeight);
+    --design-active-letterSpacing: var(--design-tablet-letterSpacing);
+    --design-active-textTransform: var(--design-tablet-textTransform);
     --design-active-padding: var(--design-tablet-padding);
     --design-active-width: var(--design-tablet-width);
     --design-active-maxWidth: var(--design-tablet-maxWidth);
@@ -88,3 +214,115 @@
 .chartPreview[data-horizontal] li { flex: auto; grid-template-columns: minmax(4rem, 1fr) minmax(2rem, 3fr) auto; align-items: center; text-align: left; }
 .chartPreview[data-horizontal] .barTrack { grid-column: 2; grid-row: 1; height: 1rem; justify-content: start; border: 0; }
 .chartPreview[data-horizontal] .barFill { height: 100%; border-radius: 0 .25rem .25rem 0; }
+
+.designNode[data-hover]:is(:hover,:focus-within) {
+  --design-over-backgroundImage: var(--design-hover-backgroundImage);
+  --design-over-backgroundPosition: var(--design-hover-backgroundPosition);
+  --design-over-backgroundSize: var(--design-hover-backgroundSize);
+  --design-over-backgroundRepeat: var(--design-hover-backgroundRepeat);
+  --design-over-backgroundBlendMode: var(--design-hover-backgroundBlendMode);
+  --design-over-position: var(--design-hover-position);
+  --design-over-top: var(--design-hover-top);
+  --design-over-bottom: var(--design-hover-bottom);
+  --design-over-left: var(--design-hover-left);
+  --design-over-right: var(--design-hover-right);
+  --design-over-inset: var(--design-hover-inset);
+  --design-over-zIndex: var(--design-hover-zIndex);
+  --design-over-overflow: var(--design-hover-overflow);
+  --design-over-isolation: var(--design-hover-isolation);
+  --design-over-borderLeft: var(--design-hover-borderLeft);
+  --design-over-borderRight: var(--design-hover-borderRight);
+  --design-over-boxShadow: var(--design-hover-boxShadow);
+  --design-over-textShadow: var(--design-hover-textShadow);
+  --design-over-transform: var(--design-hover-transform);
+  --design-over-transformOrigin: var(--design-hover-transformOrigin);
+  --design-over-transition: var(--design-hover-transition);
+  --design-over-opacity: var(--design-hover-opacity);
+  --design-over-clipPath: var(--design-hover-clipPath);
+  --design-over-aspectRatio: var(--design-hover-aspectRatio);
+  --design-over-objectFit: var(--design-hover-objectFit);
+  --design-over-objectPosition: var(--design-hover-objectPosition);
+  --design-over-height: var(--design-hover-height);
+  --design-over-minWidth: var(--design-hover-minWidth);
+  --design-over-maxHeight: var(--design-hover-maxHeight);
+  --design-over-gridColumn: var(--design-hover-gridColumn);
+  --design-over-gridRow: var(--design-hover-gridRow);
+  --design-over-gridTemplateRows: var(--design-hover-gridTemplateRows);
+  --design-over-justifyItems: var(--design-hover-justifyItems);
+  --design-over-justifySelf: var(--design-hover-justifySelf);
+  --design-over-order: var(--design-hover-order);
+  --design-over-flex: var(--design-hover-flex);
+  --design-over-overflowWrap: var(--design-hover-overflowWrap);
+  --design-over-display: var(--design-hover-display);
+  --design-over-gridTemplateColumns: var(--design-hover-gridTemplateColumns);
+  --design-over-gap: var(--design-hover-gap);
+  --design-over-columnGap: var(--design-hover-columnGap);
+  --design-over-rowGap: var(--design-hover-rowGap);
+  --design-over-flexDirection: var(--design-hover-flexDirection);
+  --design-over-flexWrap: var(--design-hover-flexWrap);
+  --design-over-alignItems: var(--design-hover-alignItems);
+  --design-over-alignContent: var(--design-hover-alignContent);
+  --design-over-justifyContent: var(--design-hover-justifyContent);
+  --design-over-alignSelf: var(--design-hover-alignSelf);
+  --design-over-padding: var(--design-hover-padding);
+  --design-over-paddingBlock: var(--design-hover-paddingBlock);
+  --design-over-paddingInline: var(--design-hover-paddingInline);
+  --design-over-margin: var(--design-hover-margin);
+  --design-over-marginBlock: var(--design-hover-marginBlock);
+  --design-over-marginInline: var(--design-hover-marginInline);
+  --design-over-maxWidth: var(--design-hover-maxWidth);
+  --design-over-width: var(--design-hover-width);
+  --design-over-minHeight: var(--design-hover-minHeight);
+  --design-over-backgroundColor: var(--design-hover-backgroundColor);
+  --design-over-color: var(--design-hover-color);
+  --design-over-border: var(--design-hover-border);
+  --design-over-borderTop: var(--design-hover-borderTop);
+  --design-over-borderBottom: var(--design-hover-borderBottom);
+  --design-over-borderRadius: var(--design-hover-borderRadius);
+  --design-over-fontFamily: var(--design-hover-fontFamily);
+  --design-over-fontSize: var(--design-hover-fontSize);
+  --design-over-fontWeight: var(--design-hover-fontWeight);
+  --design-over-lineHeight: var(--design-hover-lineHeight);
+  --design-over-letterSpacing: var(--design-hover-letterSpacing);
+  --design-over-textAlign: var(--design-hover-textAlign);
+  --design-over-textTransform: var(--design-hover-textTransform);
+}
+
+.designNode[data-hover]:not(:hover,:focus-within) { --design-over-backgroundImage: initial; --design-over-backgroundPosition: initial; --design-over-backgroundSize: initial; --design-over-backgroundRepeat: initial; --design-over-backgroundBlendMode: initial; --design-over-position: initial; --design-over-top: initial; --design-over-bottom: initial; --design-over-left: initial; --design-over-right: initial; --design-over-inset: initial; --design-over-zIndex: initial; --design-over-overflow: initial; --design-over-isolation: initial; --design-over-borderLeft: initial; --design-over-borderRight: initial; --design-over-boxShadow: initial; --design-over-textShadow: initial; --design-over-transform: initial; --design-over-transformOrigin: initial; --design-over-transition: initial; --design-over-opacity: initial; --design-over-clipPath: initial; --design-over-aspectRatio: initial; --design-over-objectFit: initial; --design-over-objectPosition: initial; --design-over-height: initial; --design-over-minWidth: initial; --design-over-maxHeight: initial; --design-over-gridColumn: initial; --design-over-gridRow: initial; --design-over-gridTemplateRows: initial; --design-over-justifyItems: initial; --design-over-justifySelf: initial; --design-over-order: initial; --design-over-flex: initial; --design-over-overflowWrap: initial; --design-over-display: initial; --design-over-gridTemplateColumns: initial; --design-over-gap: initial; --design-over-columnGap: initial; --design-over-rowGap: initial; --design-over-flexDirection: initial; --design-over-flexWrap: initial; --design-over-alignItems: initial; --design-over-alignContent: initial; --design-over-justifyContent: initial; --design-over-alignSelf: initial; --design-over-padding: initial; --design-over-paddingBlock: initial; --design-over-paddingInline: initial; --design-over-margin: initial; --design-over-marginBlock: initial; --design-over-marginInline: initial; --design-over-maxWidth: initial; --design-over-width: initial; --design-over-minHeight: initial; --design-over-backgroundColor: initial; --design-over-color: initial; --design-over-border: initial; --design-over-borderTop: initial; --design-over-borderBottom: initial; --design-over-borderRadius: initial; --design-over-fontFamily: initial; --design-over-fontSize: initial; --design-over-fontWeight: initial; --design-over-lineHeight: initial; --design-over-letterSpacing: initial; --design-over-textAlign: initial; --design-over-textTransform: initial; }
+.designNode[style*="object-fit"] img { width:100%; height:100%; object-fit:inherit; object-position:inherit }
+.designNode[style*="object-fit"] :is(figure,div) { height:100%; object-fit:inherit; object-position:inherit }
+.designNode[style*="position:relative"], .designNode[style*="position: relative"] { isolation:isolate }
+@media (prefers-reduced-motion: reduce) { .designNode { transition:none !important; animation:none !important } }
+
+.formSkin [data-form-grid] {gap:var(--wg-form-space,1rem)}
+.formSkin label {color:var(--wg-form-label,inherit)}
+.formSkin :is(input:not([type=hidden],[type=checkbox],[type=radio]),textarea,select,[role=combobox]) {
+  background-color:var(--wg-form-surface,var(--wg-form-look-bg, revert-layer));color:var(--wg-form-ink,inherit);border-color:var(--wg-form-field-border,var(--wg-form-look-border,revert-layer));border-radius:var(--wg-form-radius,revert-layer);
+  padding:var(--wg-form-space, revert-layer);height:auto;
+}
+.formSkin[data-look=soft] {--wg-form-look-bg:#f1f5f9;--wg-form-look-border:transparent}
+.formSkin[data-look=outline] {--wg-form-look-border:#64748b}
+.formSkin[data-look=underline] :is(input,textarea,select,[role=combobox]) {border-width:0 0 2px;border-radius:0}
+.formSkin :focus-visible {outline:2px solid var(--wg-form-accent,#345aa8);outline-offset:3px}
+.formSkin button[type=submit] {background-color:var(--wg-form-accent,revert-layer);color:var(--wg-form-button-ink,revert-layer);border-radius:var(--wg-form-radius,revert-layer);width:var(--wg-form-submit-width,revert-layer)}
+@media(min-width: 48rem){.formSkin [data-span=full]{grid-column:span 12}.formSkin [data-span=half]{grid-column:span 6}.formSkin [data-span=third]{grid-column:span 4}.formSkin [data-span=two-thirds]{grid-column:span 8}}
+
+.interactive { min-width:0; line-height:1.5 }
+.interactive :is(button,summary,a,[role=button]) {cursor:pointer}
+.interactive :is(button,summary) {padding:.65rem 1rem;border:1px solid #94a3b8;border-radius:.5rem;margin:.25rem;font:inherit}
+.interactive button[aria-pressed=true] {color:white;background:#000042}
+.interactive :is(legend,h3,summary) {font-weight:700}
+.interactive :is(label,output, strong){ display:grid; gap:.5rem; margin-block:.6rem }
+.interactive :is(output,strong){font-size:clamp(1.4rem,4vw,3rem);font-weight:700;font-variant-numeric:tabular-nums}
+.interactive input {padding:.5rem;width:100%;border:1px solid #94a3b8;border-radius:.4rem;color:inherit;background:transparent}
+.interactive :is(a,p){padding:.5rem 0}
+.interactive a {text-decoration:underline}
+.interactive ol {border-inline-start:3px solid #345aa8;padding-inline-start:1rem}
+.interactive nav {display:flex;gap:1rem;flex-wrap:wrap}
+.interactive dialog {margin:auto;padding:1rem;max-width:95vw;max-height:95vh}
+.interactive dialog::backdrop{background:#000042cc}
+.interactive img {max-width:100%;max-height:75vh;object-fit:contain}
+.interactive svg {max-width:100%;max-height:60vh}
+.results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;margin-top:1rem}
+.results article {border:1px solid #cbd5e1;border-radius:.65rem;padding:1rem}
+.section:has(> [data-widget=sectionNavigation]:only-child),.designNode:has(> [data-widget=sectionNavigation]) {position:sticky;top:0;z-index:2;background:white;color:#000042}

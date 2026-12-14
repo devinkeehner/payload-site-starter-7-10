@@ -248,7 +248,7 @@ describe('composable pages', () => {
       responsive: { tablet: tablet.style },
     }] } })
     expect((await tool.execute({ expectedRevision: 5, command: {
-      ...command, edits: [{ ...tablet, style: { color: '#000042' } }],
+      ...command, edits: [{ ...tablet, style: { position: 'fixed' } }],
     } })).isError).toBe(true)
   })
 })

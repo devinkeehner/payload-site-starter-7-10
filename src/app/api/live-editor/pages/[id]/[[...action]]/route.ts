@@ -1,3 +1,5 @@
+import {runDesignResource} from '@/lib/live-editor/designChatResources'
+import {designResourceDefinitions} from '@/lib/live-editor/designResourceSchemas'
 import configPromise from '@payload-config'
 import { createPayloadRequest } from 'payload'
 import { relationshipID } from '@/lib/live-editor/emailAccess'
@@ -60,9 +62,19 @@ export async function POST(request: Request, { params }: Context) {
     const { id, action } = await params
     const operation = action?.join('/')
     const isPreview = operation === 'preview' || operation === 'design-chat/preview'
-    if (!isPreview && operation !== 'media' && operation !== 'sections' && operation !== 'design-chat' && operation !== 'design-chat/tool' && operation !== 'design-chat/reset') return new Response(null, { status: 404, headers })
+    if (!isPreview && operation !== 'resources' && operation !== 'media' && operation !== 'sections' && operation !== 'design-chat' && operation !== 'design-chat/tool' && operation !== 'design-chat/reset') return new Response(null, { status: 404, headers })
     const req = await payloadRequest(request)
     const page = await loadEditorPage(req, id, isPreview ? 1 : 0)
+    if(operation==='resources'){
+      const raw=await request.text()
+      if(raw.length>100000) throw new NativeDraftError('Resource request too large.')
+      const {name,args}=JSON.parse(raw)
+      const def=designResourceDefinitions.find(d=>d.name===name)
+      if(!def || !def.schema.safeParse(args).success) throw new NativeDraftError('Invalid site tool request.')
+      if(name==='live_editor_generate_image' && !allowDesignChatRun(String(req.user!.id))) throw new NativeDraftError('Try again later.')
+      const result=await runDesignResource({req,tenantId:relationshipID(page.tenant)},name,args,request.signal)
+      return Response.json(typeof result==='string'?JSON.parse(result):result,{headers})
+    }
     if (operation === 'preview') {
       const input = await readSitePreviewSnapshot(request)
       return Response.json(await stageDesignSitePreview(req, page, input, 'browser'), { headers })
