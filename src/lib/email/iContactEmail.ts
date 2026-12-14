@@ -11,6 +11,7 @@ import {
 import type { IContactConfig } from '@/lib/icontact'
 import {
   findIContactSenderCopies,
+  getIContactSenderIdentity,
   isArchivedIContactSender,
   listIContactSenderProperties,
 } from '@/lib/iContactSenderProperties'
@@ -91,12 +92,14 @@ export async function resolveIContactSharedTestSender({
   clientFolderId,
   fromEmail,
   fromName,
+  siteName,
   sourceFolderId,
 }: {
   campaignId?: string
   clientFolderId: string
   fromEmail?: string
   fromName?: string
+  siteName?: string
   sourceFolderId: string
 }) {
   const cfg = getIContactConfigFromEnv()
@@ -109,17 +112,22 @@ export async function resolveIContactSharedTestSender({
 
   const address = fromEmail?.trim().toLowerCase()
   const name = fromName?.trim().toLowerCase()
-  const active = source.filter(campaign => !isArchivedIContactSender(campaign) && getString(campaign.fromEmail))
+  const available = source.filter(campaign => !isArchivedIContactSender(campaign) && getString(campaign.fromEmail))
+  const active = [...new Map(available.map(campaign => [getIContactSenderIdentity(campaign), campaign])).values()]
   let matches = campaignId
-    ? active.filter(campaign => getString(campaign.campaignId) === campaignId)
+    ? available.filter(campaign => getString(campaign.campaignId) === campaignId)
     : active.filter(campaign => !address || getString(campaign.fromEmail).toLowerCase() === address)
   if (!campaignId && name && matches.length > 1) {
     matches = matches.filter(campaign => getString(campaign.fromName).toLowerCase() === name)
   }
+  if (!campaignId && matches.length === 0 && active.length === 1) matches = active
   const defaultCampaignId = process.env.ICONTACT_CAMPAIGN_ID?.trim()
-  if (!campaignId && !address && !name && defaultCampaignId && matches.length > 1) {
-    const defaultSender = matches.find(campaign => getString(campaign.campaignId) === defaultCampaignId)
+  if (!campaignId && !address && !name && matches.length > 1) {
+    const defaultSender = available.find(campaign => getString(campaign.campaignId) === defaultCampaignId)
+    const site = siteName?.trim().toLowerCase()
+    const siteMatches = matches.filter(campaign => site && getString(campaign.name).toLowerCase() === site)
     if (defaultSender) matches = [defaultSender]
+    else if (siteMatches.length === 1) matches = siteMatches
   }
 
   const sender = matches[0]

@@ -440,8 +440,11 @@ fixture tests are not evidence of production deployment or iContact delivery.
 Set `ICONTACT_DIRECT_TEST_FOLDER_ID` to route ordinary test sends into one shared
 iContact client folder. Copy the production sender properties into that folder first.
 WebsiteGov selects the audience sender using the configured iContact sender property
-ID or From address. It can also use the audience folder's sole active sender.
-The shared folder must contain one active copy of the selected sender.
+ID or From address. Without an explicit sender property ID, WebsiteGov can use the
+audience folder's sole active sender. If no sender is configured and several are
+available, it can use a default sender owned by that folder or a unique sender
+property with the exact site name. The shared folder must contain one active copy
+of the selected sender.
 
 To override the From address or default test inbox for an audience, set
 `ICONTACT_DIRECT_TEST_TARGETS` to a JSON object keyed by the production audience's

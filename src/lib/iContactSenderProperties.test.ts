@@ -51,6 +51,29 @@ describe('iContact shared test sender properties', () => {
     await expect(resolveIContactSharedTestSender({
       clientFolderId, sourceFolderId, fromEmail: source.fromEmail, fromName: source.fromName,
     })).resolves.toMatchObject({ campaignId: '41' })
+    await expect(resolveIContactSharedTestSender({
+      clientFolderId, sourceFolderId, siteName: source.name,
+    })).resolves.toMatchObject({ campaignId: '41' })
+  })
+
+  it('treats repeated source records for the same sender identity as one choice', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const campaigns = url.includes('/c/3/') ? [source, { ...source, campaignId: '39' }] : [destination]
+      return Response.json({ total: campaigns.length, campaigns })
+    }))
+
+    await expect(resolveIContactSharedTestSender({ clientFolderId, sourceFolderId }))
+      .resolves.toEqual({ campaignId: '41', fromEmail: source.fromEmail })
+  })
+
+  it('uses the sole active iContact sender when the website From address differs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      Response.json({ total: 1, campaigns: [url.includes('/c/3/') ? source : destination] }),
+    ))
+
+    await expect(resolveIContactSharedTestSender({
+      clientFolderId, sourceFolderId, fromEmail: 'website@example.test',
+    })).resolves.toEqual({ campaignId: '41', fromEmail: source.fromEmail })
   })
 
   it('copies a same-name sender under a distinct label and resolves it using the source folder default', async () => {

@@ -278,6 +278,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         clientFolderId: testFolderId,
         fromEmail: senderSettings.fromEmail,
         fromName: senderSettings.fromName,
+        siteName: senderSettings.siteName,
         sourceFolderId: clientFolderId,
       })
       : {

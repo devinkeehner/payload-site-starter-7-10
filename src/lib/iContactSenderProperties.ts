@@ -19,7 +19,7 @@ const fields = [
 ] as const
 
 const pathFor = (account: string, folder: string) => `/icp/a/${account}/c/${folder}/campaigns`
-const getIContactSenderIdentity = (row: Row) => [row.name, row.fromName, row.fromEmail].map((value) => text(value).toLowerCase()).join('\u0000')
+export const getIContactSenderIdentity = (row: Row) => [row.name, row.fromName, row.fromEmail].map((value) => text(value).toLowerCase()).join('\u0000')
 function senderWithUniqueCopyName(row: Row): Row {
   const suffix = createHash('sha256').update(getIContactSenderIdentity(row)).digest('hex').slice(0, 10)
   return { ...row, name: `${text(row.name).slice(0, 28)} — ${suffix}` }

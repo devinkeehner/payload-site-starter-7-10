@@ -9,6 +9,7 @@ export type EmailSenderSettings = {
   fromName?: string
   iContactCampaignId?: string
   replyTo?: string
+  siteName?: string
 }
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -49,6 +50,7 @@ export async function getTenantEmailSenderSettings({
       emailFromName: true,
       iContactCampaignId: true,
       emailReplyTo: true,
+      name: true,
     },
     where: {
       tenant: {
@@ -65,5 +67,6 @@ export async function getTenantEmailSenderSettings({
     fromName: getString(repInfo.emailFromName) || undefined,
     iContactCampaignId: getString(repInfo.iContactCampaignId) || undefined,
     replyTo: getString(repInfo.emailReplyTo) || undefined,
+    siteName: getString(repInfo.name) || undefined,
   }
 }
