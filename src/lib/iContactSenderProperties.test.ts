@@ -28,7 +28,7 @@ describe('iContact shared test sender properties', () => {
       if (path.searchParams.get('offset') === '0') {
         return Response.json({ total: 2, campaigns: [{ ...other, campaignId: '42' }] })
       }
-      return Response.json({ total: 2, campaigns: [destination] })
+      return Response.json({ total: '2', campaigns: { '1': destination } })
     })
     vi.stubGlobal('fetch', fetchMock)
 

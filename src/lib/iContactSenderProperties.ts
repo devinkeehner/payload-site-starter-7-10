@@ -40,25 +40,53 @@ const writable = (row: Row) => Object.fromEntries(fields.flatMap((field) => {
   return typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number' ? [[field, value]] : []
 }))
 
+function getSenderPage(data: unknown) {
+  const envelope = data && typeof data === 'object' && !Array.isArray(data) ? data as Row : undefined
+  const campaigns = envelope?.campaigns
+  const totalValue = envelope?.total
+  const total = typeof totalValue === 'number' || (typeof totalValue === 'string' && /^\d+$/.test(totalValue))
+    ? Number(totalValue)
+    : undefined
+  if (Array.isArray(campaigns)) return { batch: campaigns as Row[], total }
+  if (campaigns && typeof campaigns === 'object' && Object.keys(campaigns).every(key => /^\d+$/.test(key))) {
+    return { batch: Object.values(campaigns) as Row[], total }
+  }
+  if (Array.isArray(data) && data.length === 0) return { batch: [], total }
+  if (envelope && !envelope.errors && (campaigns === null || campaigns === undefined && total !== undefined)) {
+    return { batch: [], total }
+  }
+  return { batch: undefined, total, keys: envelope ? Object.keys(envelope).join(', ') : typeof data }
+}
+
 export async function listIContactSenderProperties(config: IContactConfig, account: string, folder: string): Promise<Row[]> {
   const rows: Row[] = []
   const seen = new Set<string>()
-  const limit = 100
+  let limit = 200
+  let expectedTotal: number | undefined
   for (let offset = 0; ; offset = rows.length) {
-    const result = await iContactFetch(config, `${pathFor(account, folder)}?limit=${limit}&offset=${offset}`, { cache: 'no-store' })
-    if (!result.ok || !Array.isArray(result.data?.campaigns)) {
-      throw new Error(`Unable to read sender properties in folder ${folder} (HTTP ${result.status}).`)
+    let result = await iContactFetch(config, `${pathFor(account, folder)}?limit=${limit}&offset=${offset}`, { cache: 'no-store' })
+    let page = getSenderPage(result.data)
+    if (limit === 200 && ((result.ok && !page.batch) || result.status === 400)) {
+      limit = 50
+      result = await iContactFetch(config, `${pathFor(account, folder)}?limit=${limit}&offset=${offset}`, { cache: 'no-store' })
+      page = getSenderPage(result.data)
     }
-    const batch = result.data.campaigns as Row[]
-    for (const row of batch) {
+    if (!result.ok || !page.batch) {
+      const details = result.ok ? `, offset ${offset}, response fields: ${page.keys || 'none'}` : ''
+      throw new Error(`Unable to read sender properties in folder ${folder} (HTTP ${result.status}${details}).`)
+    }
+    expectedTotal = page.total ?? expectedTotal
+    if (!page.batch.length && expectedTotal !== undefined && rows.length < expectedTotal) {
+      throw new Error(`iContact stopped listing sender properties in folder ${folder} at offset ${offset} of ${expectedTotal}.`)
+    }
+    for (const row of page.batch) {
       const campaignId = text(row?.campaignId)
       if (!id.test(campaignId) || seen.has(campaignId)) throw new Error(`Unexpected sender pagination in folder ${folder}.`)
       seen.add(campaignId)
       rows.push(row)
     }
-    const total = Number(result.data.total)
-    if (total >= 0 && Number.isFinite(total) && rows.length >= total) break
-    if (!batch.length || (!Number.isFinite(total) && batch.length < limit)) break
+    if (expectedTotal !== undefined && rows.length >= expectedTotal) break
+    if (!page.batch.length || (expectedTotal === undefined && page.batch.length < Math.min(limit, 100))) break
   }
   return rows
 }
