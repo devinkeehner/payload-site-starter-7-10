@@ -15,7 +15,7 @@ import { shareDocumentToTenants } from '@/lib/mcp-tenant-shares'
 import { importIContactFolder, importIContactList } from '@/lib/email/importIContact'
 import { Pages } from '@/collections/Pages'
 import { isSuperUser } from '@/lib/access/isSuperUser'
-import { rememberMcpKeyOwner, requireMediaUploadOptIn, uploadMediaAssetTool } from './uploadMediaAsset'
+import { getAuthenticatedMcpKeyOwner, rememberMcpKeyOwner, requireMediaUploadOptIn, uploadMediaAssetTool } from './uploadMediaAsset'
 
 const mcpCollections = {
   posts: { enabled: { find: true, create: true, update: true, delete: true } },
@@ -2447,7 +2447,8 @@ const makeSenderCopyTool = (dryRun: boolean) => ({
   parameters: senderCopyParams,
   handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
     try {
-      if (!isSuperUser(req.user)) throw new Error('Super administrator access required.')
+      const keyOwner = getAuthenticatedMcpKeyOwner(req)
+      if (!keyOwner || !isSuperUser(keyOwner)) throw new Error('The authenticated MCP key owner must be a super administrator.')
       const input = z.object(senderCopyParams).parse(args)
       const result = await copyIContactSenderProperties({ ...input, dryRun })
       // Sender defaults are production settings, so this tool only reports candidate mappings.
@@ -2461,7 +2462,7 @@ const makeSenderCopyTool = (dryRun: boolean) => ({
           select: { tenant: true, iContactCampaignId: true },
           where: { iContactCampaignId: { in: sourceCampaignIds } },
           overrideAccess: false,
-          req,
+          req: { ...req, user: keyOwner },
         }) : { docs: [] }
         tenantMapping = settings.docs.flatMap((doc) => {
           const tenantId = typeof doc.tenant === 'object' ? doc.tenant?.id : doc.tenant

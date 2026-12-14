@@ -1,5 +1,6 @@
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
+import { isSuperUser } from '@/lib/access/isSuperUser'
 
 import {
   addToolSecuritySchemes,
@@ -28,6 +29,14 @@ type ToolMetadata = {
 }
 
 const TOOL_METADATA: Record<string, ToolMetadata> = {
+  previewIContactSenderPropertyCopy: {
+    title: 'Preview iContact Sender Property Copy',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: true,
+    },
+  },
   getEditingDefaults: {
     title: 'Get CMS Editing Defaults',
     description: 'Start here for tenant, draft-first, and page-builder conventions.',
@@ -349,6 +358,14 @@ export async function POST(req: Request): Promise<Response> {
   const denied = assertAllowedJsonRpcRequests(jsonRpcRequests, token.scopes)
   if (denied) {
     return jsonRpcToolError(denied.request, denied.message)
+  }
+
+  // This endpoint forwards a shared service key. Check the actual OAuth user as well.
+  const senderToolCall = jsonRpcRequests.find(({ method, params }) => method === 'tools/call' && (
+    params?.name === 'previewIContactSenderPropertyCopy' || params?.name === 'copyIContactSenderProperties'
+  ))
+  if (senderToolCall && !isSuperUser(token.user)) {
+    return jsonRpcToolError(senderToolCall, 'Super administrator access required.')
   }
 
   const upstreamURL = new URL('/api/mcp', getChatgptMcpResourceURL(req)).toString()

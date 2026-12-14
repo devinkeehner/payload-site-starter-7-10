@@ -19,12 +19,18 @@ const formats = {
 // Keep that owner request-local without changing req.user for unrelated tools.
 const authenticatedKeyOwners = new WeakMap<PayloadRequest, MCPAccessSettings['user']>()
 
+export function getAuthenticatedMcpKeyOwner(req: PayloadRequest) {
+  return authenticatedKeyOwners.get(req)
+}
+
 export async function rememberMcpKeyOwner(
   req: PayloadRequest,
   authenticate: () => Promise<MCPAccessSettings>,
 ): Promise<MCPAccessSettings> {
   const access = await authenticate()
-  if (access['payload-mcp-tool']?.uploadMediaAsset === true) {
+  const tools = access['payload-mcp-tool']
+  if (tools?.uploadMediaAsset === true || tools?.previewIContactSenderPropertyCopy === true ||
+      tools?.copyIContactSenderProperties === true) {
     authenticatedKeyOwners.set(req, access.user)
   }
   return access
