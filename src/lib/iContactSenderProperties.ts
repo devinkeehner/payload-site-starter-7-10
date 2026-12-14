@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import {
   getIContactConfigFromEnv,
   iContactFetch,
@@ -17,7 +19,20 @@ const fields = [
 ] as const
 
 const pathFor = (account: string, folder: string) => `/icp/a/${account}/c/${folder}/campaigns`
-export const getIContactSenderIdentity = (row: Row) => [row.name, row.fromName, row.fromEmail].map((value) => text(value).toLowerCase()).join('\u0000')
+const getIContactSenderIdentity = (row: Row) => [row.name, row.fromName, row.fromEmail].map((value) => text(value).toLowerCase()).join('\u0000')
+function senderWithUniqueCopyName(row: Row): Row {
+  const suffix = createHash('sha256').update(getIContactSenderIdentity(row)).digest('hex').slice(0, 10)
+  return { ...row, name: `${text(row.name).slice(0, 28)} — ${suffix}` }
+}
+
+export function findIContactSenderCopies(rows: Row[], source: Row): Row[] {
+  const identity = getIContactSenderIdentity(source)
+  const exact = rows.filter(row => getIContactSenderIdentity(row) === identity)
+  if (exact.length) return exact
+  const alternate = getIContactSenderIdentity(senderWithUniqueCopyName(source))
+  return rows.filter(row => getIContactSenderIdentity(row) === alternate)
+}
+
 export const isArchivedIContactSender = (row: Row) => [row.archived, row.isArchived, row.status].some((value) =>
   value === true || ['true', '1', 'yes', 'archived'].includes(text(value).toLowerCase()))
 const writable = (row: Row) => Object.fromEntries(fields.flatMap((field) => {
@@ -92,28 +107,41 @@ export async function copyIContactSenderProperties(args: {
   for (const { folderId, rows } of sources) {
     for (const source of rows) {
       const sourceCampaignId = text(source.campaignId)
-      const sender = { sourceFolderId: folderId, sourceCampaignId, name: text(source.name), fromEmail: text(source.fromEmail) }
-      const key = getIContactSenderIdentity(source)
-      const nameKey = sender.name.toLowerCase()
-      const matches = destination.filter((row) => getIContactSenderIdentity(row) === key)
-      if (isArchivedIContactSender(source) || !sender.name || !sender.fromEmail || !text(source.fromName)) {
+      const sender = {
+        sourceFolderId: folderId,
+        sourceCampaignId,
+        name: text(source.name),
+        fromName: text(source.fromName),
+        fromEmail: text(source.fromEmail),
+      }
+      const nameIsTaken = (row: Row) => {
+        const name = text(row.name).toLowerCase()
+        const existing = planned.get(name)
+        return (existing !== undefined && existing !== getIContactSenderIdentity(row)) ||
+          destination.some(candidate => text(candidate.name).toLowerCase() === name)
+      }
+      const copy = nameIsTaken(source) ? senderWithUniqueCopyName(source) : source
+      const destinationName = text(copy.name)
+      const nameKey = destinationName.toLowerCase()
+      const key = getIContactSenderIdentity(copy)
+      const matches = findIContactSenderCopies(destination, source)
+      if (isArchivedIContactSender(source) || !sender.name || !sender.fromEmail || !sender.fromName) {
         results.push({ ...sender, status: 'skipped', reason: isArchivedIContactSender(source) ? 'archived source' : 'missing sender fields' })
       } else if (matches.length > 1 || matches.some(isArchivedIContactSender)) {
         results.push({ ...sender, status: 'conflict', reason: 'ambiguous or archived destination match' })
       } else if (matches.length === 1) {
         results.push({ ...sender, status: 'existing', destinationCampaignId: text(matches[0]?.campaignId) })
-      } else if (destination.some((row) => text(row.name).toLowerCase() === nameKey) ||
-        (planned.has(nameKey) && planned.get(nameKey) !== key)) {
-        results.push({ ...sender, status: 'conflict', reason: 'same name with different sender details' })
+      } else if (nameIsTaken(copy)) {
+        results.push({ ...sender, status: 'conflict', reason: 'destination copy name is already used' })
       } else if (dryRun) {
-        results.push({ ...sender, status: planned.has(nameKey) ? 'duplicate in sources' : 'would create' })
+        results.push({ ...sender, destinationName, status: planned.has(nameKey) ? 'duplicate in sources' : 'would create' })
         planned.set(nameKey, key)
       } else if (createdCount >= maxCreatesPerRequest) {
         results.push({ ...sender, status: 'pending', reason: 'Run the copy again to continue with the remaining senders.' })
       } else {
         try {
           const result = await iContactFetch(config, pathFor(account, destinationFolderId), {
-            method: 'POST', body: [writable(source)],
+            method: 'POST', body: [writable(copy)],
           })
           if (!result.ok) throw new Error(`iContact rejected creation (HTTP ${result.status}).`)
           const verified = await listIContactSenderProperties(config, account, destinationFolderId)
@@ -123,7 +151,7 @@ export async function copyIContactSenderProperties(args: {
           }
           const campaignId = text(copies[0]?.campaignId)
           destination.splice(0, destination.length, ...verified)
-          results.push({ ...sender, status: 'created', destinationCampaignId: campaignId })
+          results.push({ ...sender, status: 'created', destinationName, destinationCampaignId: campaignId })
           createdCount += 1
         } catch (error) {
           results.push({ ...sender, status: 'failed', reason: error instanceof Error ? error.message : 'request failed' })

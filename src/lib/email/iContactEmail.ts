@@ -10,7 +10,7 @@ import {
 } from '@/lib/icontact'
 import type { IContactConfig } from '@/lib/icontact'
 import {
-  getIContactSenderIdentity,
+  findIContactSenderCopies,
   isArchivedIContactSender,
   listIContactSenderProperties,
 } from '@/lib/iContactSenderProperties'
@@ -116,15 +116,17 @@ export async function resolveIContactSharedTestSender({
   if (!campaignId && name && matches.length > 1) {
     matches = matches.filter(campaign => getString(campaign.fromName).toLowerCase() === name)
   }
+  const defaultCampaignId = process.env.ICONTACT_CAMPAIGN_ID?.trim()
+  if (!campaignId && !address && !name && defaultCampaignId && matches.length > 1) {
+    const defaultSender = matches.find(campaign => getString(campaign.campaignId) === defaultCampaignId)
+    if (defaultSender) matches = [defaultSender]
+  }
 
   const sender = matches[0]
   if (matches.length !== 1 || !sender) {
     throw new Error('Choose an active iContact sender property in Site Settings before sending this test.')
   }
-  const identity = getIContactSenderIdentity(sender)
-  const copies = destination.filter(campaign =>
-    !isArchivedIContactSender(campaign) && getIContactSenderIdentity(campaign) === identity,
-  )
+  const copies = findIContactSenderCopies(destination, sender).filter(campaign => !isArchivedIContactSender(campaign))
   if (copies.length !== 1) {
     throw new Error(`The shared iContact Test folder must contain one active copy of “${getString(sender.name)}”.`)
   }

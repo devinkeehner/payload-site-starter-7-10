@@ -53,6 +53,39 @@ describe('iContact shared test sender properties', () => {
     })).resolves.toMatchObject({ campaignId: '41' })
   })
 
+  it('copies a same-name sender under a distinct label and resolves it using the source folder default', async () => {
+    vi.stubEnv('ICONTACT_CAMPAIGN_ID', '32')
+    const conflictingSender = { ...other, name: source.name }
+    const destinationRows = [destination]
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/c?')) return Response.json({
+        total: 2, clientfolders: ['3', '4'].map(clientFolderId => ({ clientFolderId })),
+      })
+      if (init?.method === 'POST') {
+        const [row] = JSON.parse(String(init.body))
+        destinationRows.push({ ...row, campaignId: '42' })
+        return Response.json({})
+      }
+      const campaigns = url.includes('/c/3/') ? [source, conflictingSender] : destinationRows
+      return Response.json({ total: campaigns.length, campaigns })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const input = { destinationFolderId: clientFolderId, dryRun: false, sourceFolderIds: [sourceFolderId] }
+    await expect(copyIContactSenderProperties(input)).resolves.toMatchObject({
+      results: [
+        { status: 'existing', destinationCampaignId: '41' },
+        { status: 'created', destinationCampaignId: '42', destinationName: expect.stringMatching(/^District — [a-f0-9]{10}$/) },
+      ],
+    })
+    expect(destinationRows[1]).toMatchObject({ fromName: conflictingSender.fromName, fromEmail: conflictingSender.fromEmail })
+    await expect(resolveIContactSharedTestSender({ clientFolderId, sourceFolderId }))
+      .resolves.toEqual({ campaignId: '42', fromEmail: conflictingSender.fromEmail })
+    const next = await copyIContactSenderProperties(input)
+    expect(next.results.map(row => row.status)).toEqual(['existing', 'existing'])
+    expect(destinationRows).toHaveLength(2)
+  })
+
   it('reports an inaccessible source while previewing the other folders', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url.includes('/c?')) return Response.json({
