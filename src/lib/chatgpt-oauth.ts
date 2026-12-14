@@ -88,12 +88,14 @@ const CUSTOM_READ_TOOLS = new Set([
   'listFormRecipientsByTitle',
   'listFormSubmissions',
   'listIContactFolders',
+  'previewIContactSenderPropertyCopy',
   'listIContactLists',
 ])
 
 const CUSTOM_WRITE_TOOLS = new Set([
   'updateUsers',
   'refreshIContactCache',
+  'copyIContactSenderProperties',
   'bulkUpdateFormsByTitle',
   'bulkNormalizeContactForms',
   'reorderContactFormTailFields',

@@ -10,6 +10,7 @@ import {
   resolveIContactAccountId,
   syncSubmissionToIContact,
 } from '@/lib/icontact'
+import { copyIContactSenderProperties } from '@/lib/iContactSenderProperties'
 import { shareDocumentToTenants } from '@/lib/mcp-tenant-shares'
 import { importIContactFolder, importIContactList } from '@/lib/email/importIContact'
 import { Pages } from '@/collections/Pages'
@@ -2432,6 +2433,65 @@ const refreshIContactCacheTool = {
     }
   },
 };
+
+const senderCopyParams = {
+  destinationFolderId: z.string().regex(/^[1-9]\d*$/),
+  sourceFolderIds: z.array(z.string().regex(/^[1-9]\d*$/)).min(1).max(10),
+}
+
+const makeSenderCopyTool = (dryRun: boolean) => ({
+  name: dryRun ? 'previewIContactSenderPropertyCopy' : 'copyIContactSenderProperties',
+  description: dryRun
+    ? 'Preview copying active sender properties from explicit iContact folders into a destination folder.'
+    : 'Copy active sender properties from explicit iContact folders into a destination folder. Does not send email or update tenant settings.',
+  parameters: senderCopyParams,
+  handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
+    try {
+      if (!isSuperUser(req.user)) throw new Error('Super administrator access required.')
+      const input = z.object(senderCopyParams).parse(args)
+      const result = await copyIContactSenderProperties({ ...input, dryRun })
+      // Sender defaults are production settings, so this tool only reports candidate mappings.
+      const sourceCampaignIds = [...new Set(result.results.map((entry) => entry.sourceCampaignId))]
+      let tenantMapping: unknown
+      try {
+        const settings = sourceCampaignIds.length ? await req.payload.find({
+          collection: 'rep-info',
+          depth: 0,
+          pagination: false,
+          select: { tenant: true, iContactCampaignId: true },
+          where: { iContactCampaignId: { in: sourceCampaignIds } },
+          overrideAccess: false,
+          req,
+        }) : { docs: [] }
+        tenantMapping = settings.docs.flatMap((doc) => {
+          const tenantId = typeof doc.tenant === 'object' ? doc.tenant?.id : doc.tenant
+          if (!tenantId) return []
+          const matches = result.results.filter((entry) => entry.sourceCampaignId === doc.iContactCampaignId)
+          return [{
+            tenantId,
+            repInfoId: doc.id,
+            sourceCampaignId: doc.iContactCampaignId,
+            candidates: matches.map((entry) => ({
+              sourceFolderId: entry.sourceFolderId,
+              destinationCampaignId: 'destinationCampaignId' in entry ? entry.destinationCampaignId : null,
+              status: entry.status,
+            })),
+          }]
+        })
+      } catch {
+        // Preserve the copy results if the separate tenant lookup fails.
+        tenantMapping = { error: 'Could not read tenant sender settings.' }
+      }
+      return {
+        isError: result.stoppedEarly,
+        content: [{ type: 'text' as const, text: JSON.stringify({ ...result, tenantMapping }) }],
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Sender copy failed.'
+      return { isError: true, content: [{ type: 'text' as const, text: message }] }
+    }
+  },
+})
 
 const listIContactFoldersTool = {
   name: 'listIContactFolders',
@@ -5008,6 +5068,8 @@ export const createPayloadMcpPlugin = () =>
       tools: [
         refreshIContactCacheTool,
         listIContactFoldersTool,
+        makeSenderCopyTool(true),
+        makeSenderCopyTool(false),
         listIContactListsTool,
         importIContactEmailListsTool,
         bulkConfigureIContactFormsTool,
