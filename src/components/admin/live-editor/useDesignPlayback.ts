@@ -14,7 +14,7 @@ type Part = {
   rootId: string
   section: number
 }
-type Step = { part: Part; animation: Animation; label: string }
+type Step = { part: Part; animation: Animation; label: string; first: boolean }
 const block = '[data-unsteady-block]'
 const group = '[data-design-drop-length]'
 const cards = '[data-density][data-accent] > button'
@@ -219,6 +219,7 @@ class CanvasPlayer {
       this.running.delete(step.animation)
       return false
     })
+    let previousRoot: string | undefined
     for (const part of changes) {
       const added = !before.has(part.key)
       const start = added || !part.shell ? 0 : 1
@@ -238,7 +239,13 @@ class CanvasPlayer {
       )
       animation.pause()
       animation.currentTime = 0
-      this.queue.push({ part, animation, label: (added ? 'Building ' : 'Updating ') + part.label })
+      this.queue.push({
+        part,
+        animation,
+        first: part.rootId !== previousRoot,
+        label: (added ? 'Building ' : 'Updating ') + part.label,
+      })
+      previousRoot = part.rootId
     }
     // Bound the total stagger per burst, even for a large page or rapid edits.
     this.interval = Math.min(420, 5000 / this.queue.length)
@@ -253,8 +260,8 @@ class CanvasPlayer {
       return
     }
     if (step.part.element.isConnected) {
-      // Nested shells can span several screens. Let their contents guide the scroll.
-      if (!step.part.shell || step.part.depth === 0 || !this.queue.length) follow(step.part.element)
+      // A style-only edit may start on a nested container with no parent change.
+      if (step.first || !step.part.shell || !this.queue.length) follow(step.part.element)
       this.status(step.label)
       step.animation.play()
     }
