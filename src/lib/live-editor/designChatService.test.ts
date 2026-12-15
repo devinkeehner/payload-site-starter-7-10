@@ -139,6 +139,8 @@ describe('design chat', () => {
     expect(new Headers(first.headers).get('authorization')).toBe('Bearer server-secret')
     const input = JSON.parse(first.body)
     expect(input).toMatchObject({ model: 'gpt-6.3-astra', service_tier: 'priority', reasoning: { effort: 'high' }, store: false, stream: true, parallel_tool_calls: false })
+    expect(input.input.at(-1).content[0].prompt_cache_breakpoint).toEqual({mode:'explicit'})
+    expect(input.input.at(-1).content.slice(1).every((item:{prompt_cache_breakpoint?:unknown})=>!item.prompt_cache_breakpoint)).toBe(true)
     expect(input.tools.map((item: { name: string }) => item.name)).toContain('live_editor_discover_tools')
     expect(input.tools.map((item: { name: string }) => item.name)).not.toContain('live_editor_save_section')
     expect(input.input).toEqual(expect.arrayContaining([
@@ -217,7 +219,9 @@ it('discovers optional groups and isolates a rejected tool without replaying edi
  const requests=await exercise('Rename a label',provider,execute)
  expect(execute).toHaveBeenCalledTimes(1)
  expect(requests).toHaveLength(4)
- const names=requests.map(r=>r.tools.map((t:{name:string})=>t.name))
+ expect(requests[0].tools).toEqual(requests[2].tools)
+ expect(requests[0].input[0]).toEqual(requests[2].input[0])
+ const names=requests.map(r=>r.tool_choice.tools.map((t:{name:string})=>t.name))
  expect(names[0]).not.toContain('live_editor_import_image')
  expect(names[2]).toContain('live_editor_import_image')
  expect(names[3]).not.toContain('live_editor_import_image')
@@ -259,11 +263,17 @@ it('validates every serialized design tool before build',async()=>{
   validate(t.parameters,t.strict)
  }
  for(const t of [...designChatToolDefinitions,...designResourceDefinitions,{name:'capture_reference_page'}])expect(names.has(t.name),t.name).toBe(true)
+ expect(request.prompt_cache_options).toEqual({mode:'explicit',ttl:'30m'})
+ expect(request.prompt_cache_key).toMatch(/^design-assistant-v/)
+ expect(request.input[0]).toMatchObject({role:'developer',content:[{type:'input_text',prompt_cache_breakpoint:{mode:'explicit',ttl:'12h'}}]})
+ expect(request.input[0].content[0].text).toContain('sectionChoices')
+ expect(request.input[0].content[0].text).not.toContain('Use navy accents')
+ expect(request.tool_choice.tools.some((t:{type:string})=>t.type.startsWith('web_search'))).toBe(true)
  const required = process.env.DESIGN_SCHEMA_CHECK==='1'
  if(required || (process.env.RENDER && process.env.OPENAI_API_KEY && process.env.DESIGN_SCHEMA_CHECK==='build')){
   const key=process.env.OPENAI_API_KEY
   if(!key)throw new Error('Set OPENAI_API_KEY for the live tool check')
-  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:request.model,tools:request.tools,tool_choice:'none',input:'Reply OK.',max_output_tokens:128,store:false,service_tier:'priority',reasoning:{effort:'high'}}),signal:AbortSignal.timeout(30000)}).catch(()=>{
+  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:request.model,tools:request.tools,tool_choice:request.tool_choice,prompt_cache_options:request.prompt_cache_options,prompt_cache_key:request.prompt_cache_key,input:[request.input[0],{role:'user',content:'Do not use tools. Reply OK.'}],max_output_tokens:128,store:false,service_tier:'priority',reasoning:{effort:'high'}}),signal:AbortSignal.timeout(30000)}).catch(()=>{
     if(required)throw new Error('Design provider unreachable')
     console.warn('Live design tool check skipped: provider unreachable')
     return null
@@ -273,7 +283,10 @@ it('validates every serialized design tool before build',async()=>{
     console.warn('Live design tool check skipped',response.status)
     return
   }
-  if(response.ok)console.info('Live design tool check passed')
+  if(response.ok){
+    const {usage}=await response.json()
+    console.info('Live design tool check passed',JSON.stringify({input:usage?.input_tokens,cached:usage?.input_tokens_details?.cached_tokens,written:usage?.input_tokens_details?.cache_write_tokens}))
+  }
   if(!response.ok){
    const error=(await response.json()).error
    throw new Error('Design tool check failed '+response.status+' '+error.code+' '+error.param)

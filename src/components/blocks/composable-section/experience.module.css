@@ -15,6 +15,16 @@
 .cards {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
+.cards[data-columns] {
+  grid-template-columns: repeat(var(--wg-columns), minmax(0, 1fr));
+}
+@container (max-width: 60rem) {
+  .cards[data-tablet] { grid-template-columns: repeat(var(--wg-tablet), minmax(0, 1fr)); }
+}
+@container (max-width: 40rem) {
+  .cards[data-mobile] { grid-template-columns: repeat(var(--wg-mobile), minmax(0, 1fr)); }
+}
+
 .stack h3,
 .stack strong {
   font-size: 1.35rem;

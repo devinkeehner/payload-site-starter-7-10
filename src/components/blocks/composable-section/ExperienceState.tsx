@@ -1,6 +1,7 @@
 'use client'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 export type Row = {
+  icon?: string
   label: string
   detail?: string
   category?: string

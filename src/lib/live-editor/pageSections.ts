@@ -293,7 +293,8 @@ export function buildDesignedSection(input: unknown, schemas: readonly PuckBlock
     if (Object.keys(input).some(key => !['title', 'markup', 'controls','facts'].includes(key))) {
       throw new Error('Send either markup or layout and fields.')
     }
-    input = { title: input.title, controls: input.controls, facts:input.facts, ...compileDesignMarkup(input.markup) }
+    const compiled=compileDesignMarkup(input.markup)
+    input = { title: input.title, facts:input.facts, ...compiled, controls:input.controls??compiled.controls }
   }
   if (!record(input) || Object.keys(input).some(key => !['title', 'layout', 'fields', 'controls','facts'].includes(key)) ||
       typeof input.title !== 'string' || !input.title.trim() || !Array.isArray(input.fields)) {

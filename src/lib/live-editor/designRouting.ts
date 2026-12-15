@@ -3,6 +3,7 @@ import type { DesignChatRequest } from './designChatProtocol'
 
 export const groups = {
   layout: [
+    'write_markup',
     'design_section',
     'insert_section',
     'redesign_section',
@@ -21,6 +22,7 @@ export const groups = {
 export type Group = keyof typeof groups
 export const core = new Set([
   'read_document',
+  'read_markup',
   'edit_draft',
   'batch',
   'undo',
@@ -37,7 +39,7 @@ export function routeDesign(request: DesignChatRequest) {
   const enabled = new Set<Group>()
   const matches: Record<Group, RegExp> = {
     layout:
-      /\b(layout|design|redesign|build|section|typography|heading|spacing|responsive|columns?|editable)\b/i,
+      /\b(markup|layout|design|redesign|build|section|typography|heading|spacing|responsive|columns?|editable)\b/i,
     interactive: /\b(interactive|calculators?|cards?|charts?|graphs?|choices|playlist)\b/i,
     forms: /\b(forms?|signup|sign-up|registration|survey|petition)\b/i,
     media: /\b(gallery|media|photos?|images?|artwork|videos?|illustrations?)\b/i,
@@ -95,16 +97,36 @@ export function resilientModel(
   base: Model,
   disabled: Set<string>,
   report: (notice: string) => void,
-  research: () => boolean,
+  available: (name: string) => boolean,
 ): Model {
   return {
     getResponse: (r) => base.getResponse(r),
     async *getStreamedResponse(request: ModelRequest) {
-      if (!research())
-        request = { ...request, tools: request.tools.filter((t) => t.type !== 'hosted_tool') }
+      // Keep the provider's tool prefix identical when discovery changes the allowed set.
+      function routed(input: ModelRequest): ModelRequest {
+        const allowed = input.tools
+          .filter((t) => available(t.name))
+          .map((t) =>
+            t.type === 'hosted_tool'
+              ? { type: t.providerData?.type ?? t.name }
+              : { type: 'function', name: t.name },
+          )
+        return {
+          ...input,
+          modelSettings: {
+            ...input.modelSettings,
+            providerData: {
+              ...input.modelSettings.providerData,
+              tool_choice: allowed.length
+                ? { type: 'allowed_tools', mode: 'auto', tools: allowed }
+                : 'none',
+            },
+          },
+        }
+      }
       let emitted = false
       try {
-        for await (const event of base.getStreamedResponse(request)) {
+        for await (const event of base.getStreamedResponse(routed(request))) {
           emitted = true
           yield event
         }
@@ -124,10 +146,12 @@ export function resilientModel(
         disabled.add(rejected)
         console.warn('[design chat] Isolated optional tool', { ...info, tool: rejected })
         report('Continuing without ' + short(rejected).replaceAll('_', ' '))
-        yield* base.getStreamedResponse({
-          ...request,
-          tools: request.tools.filter((t) => t.name !== rejected),
-        })
+        yield* base.getStreamedResponse(
+          routed({
+            ...request,
+            tools: request.tools.filter((t) => t.name !== rejected),
+          }),
+        )
       }
     },
   }

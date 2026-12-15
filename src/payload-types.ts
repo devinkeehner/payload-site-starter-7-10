@@ -3104,6 +3104,9 @@ export interface PageSectionChoices {
   url?: string | null;
   format?: ('dollars' | 'number') | null;
   mode?: ('multiple' | 'single') | null;
+  columns?: ('auto' | '1' | '2' | '3' | '4' | '5' | '6') | null;
+  tablet?: ('auto' | '1' | '2' | '3' | '4' | '5' | '6') | null;
+  mobile?: ('auto' | '1' | '2' | '3' | '4' | '5' | '6') | null;
   cardDensity?: ('standard' | 'compact' | 'roomy') | null;
   cardAccent?: ('blue' | 'navy' | 'red') | null;
   cardShape?: ('standard' | 'square' | 'round') | null;
@@ -3115,6 +3118,40 @@ export interface PageSectionChoices {
         value?: string | null;
         group?: string | null;
         keyName?: string | null;
+        icon?:
+          | (
+              | 'car'
+              | 'home'
+              | 'check'
+              | 'info'
+              | 'star'
+              | 'arrow'
+              | 'badge-check'
+              | 'banknote'
+              | 'book-open'
+              | 'building'
+              | 'bus'
+              | 'calendar'
+              | 'clipboard'
+              | 'clock'
+              | 'download'
+              | 'file-text'
+              | 'heart'
+              | 'house'
+              | 'landmark'
+              | 'link'
+              | 'mail'
+              | 'map-pin'
+              | 'megaphone'
+              | 'message'
+              | 'phone'
+              | 'question'
+              | 'shield'
+              | 'users'
+              | 'video'
+              | 'vote'
+            )
+          | null;
         image?: (string | null) | Media;
         id?: string | null;
       }[]
@@ -3539,6 +3576,8 @@ export interface PageSectionGallery {
 export interface PageSectionIcon {
   symbol?:
     | (
+        | 'car'
+        | 'home'
         | 'check'
         | 'info'
         | 'star'
@@ -6612,6 +6651,9 @@ export interface PageSectionChoicesSelect<T extends boolean = true> {
   url?: T;
   format?: T;
   mode?: T;
+  columns?: T;
+  tablet?: T;
+  mobile?: T;
   cardDensity?: T;
   cardAccent?: T;
   cardShape?: T;
@@ -6624,6 +6666,7 @@ export interface PageSectionChoicesSelect<T extends boolean = true> {
         value?: T;
         group?: T;
         keyName?: T;
+        icon?: T;
         image?: T;
         id?: T;
       };

@@ -5,7 +5,12 @@ import styles from './experience.module.css'
 
 import { type Row, State, key, empty, usePublish } from './ExperienceState'
 import { Panel, Meter, Toggle, Range, DataTable } from './Primitives'
+import { SectionIcon } from './SectionIcon'
+const columnCount = (n?: string) => n && /^[1-6]$/.test(n) ? n : undefined
 export type Data = {
+  columns?: string
+  tablet?: string
+  mobile?: string
   cardDensity?: string
   cardAccent?: string
   cardShape?: string
@@ -83,7 +88,11 @@ function Choices({ b, rows }: { b: Data; rows: Row[] }) {
           set={(i) => filterBy(['', ...categories, ':selected'][i] || '')}
         />
       )}
-      <div className={styles.cards} data-density={b.cardDensity} data-accent={b.cardAccent} data-shape={b.cardShape}>
+      <div className={styles.cards} data-columns={columnCount(b.columns)} data-tablet={columnCount(b.tablet)} data-mobile={columnCount(b.mobile)} style={{
+        '--wg-columns': columnCount(b.columns),
+        '--wg-tablet': columnCount(b.tablet),
+        '--wg-mobile': columnCount(b.mobile),
+      } as React.CSSProperties} data-density={b.cardDensity} data-accent={b.cardAccent} data-shape={b.cardShape}>
         {list.map((r) => (
           <button
             type="button"
@@ -92,7 +101,7 @@ function Choices({ b, rows }: { b: Data; rows: Row[] }) {
             aria-pressed={picked.includes(key(r))}
             onClick={() => set(toggleChoice(selected, r, b.mode === 'single').map(key))}
           >
-            {r.picture && <img width={48} height={48} alt="" src={r.picture} />}
+            {r.picture ? <img width={48} height={48} alt="" src={r.picture} /> : r.icon && <SectionIcon symbol={r.icon} size="32" />}
             <b>
               {picked.includes(key(r)) ? '✓ ' : ''}
               {r.label}

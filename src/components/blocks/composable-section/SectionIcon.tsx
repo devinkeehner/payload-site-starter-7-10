@@ -1,10 +1,11 @@
 import {
-  ArrowRight, BadgeCheck, Banknote, BookOpen, Building2, Bus, CalendarDays, Check, CircleHelp, ClipboardList,
+  Car, ArrowRight, BadgeCheck, Banknote, BookOpen, Building2, Bus, CalendarDays, Check, CircleHelp, ClipboardList,
   Clock, Download, FileText, Heart, House, Info, Landmark, Link2, Mail, MapPin, Megaphone, MessageSquare,
   Phone, ShieldCheck, Star, Users, Video, Vote,
 } from 'lucide-react'
 
 const icons = {
+  car: [Car, 'Car'], home: [House, 'House'],
   check: [Check, 'Check'], info: [Info, 'Information'], star: [Star, 'Star'], arrow: [ArrowRight, 'Arrow right'],
   'badge-check': [BadgeCheck, 'Verified'], banknote: [Banknote, 'Money'], 'book-open': [BookOpen, 'Book'],
   building: [Building2, 'Office building'], bus: [Bus, 'Bus'], calendar: [CalendarDays, 'Calendar'],
