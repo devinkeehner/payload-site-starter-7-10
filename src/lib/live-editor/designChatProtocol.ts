@@ -8,6 +8,14 @@ export const MAX_CHAT_PDF = 2_850_000
 export const MAX_CHAT_BODY = 8_000_000
 export const DESIGN_CHAT_RUN_MS = 240_000
 
+export const designModels = ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6-luna'] as const
+export type DesignModel = typeof designModels[number]
+export const designModelLabels: Record<DesignModel, string> = {
+  'gpt-6.3-astra': 'Astra 6.3',
+  'gpt-6.2-sol': 'Sol 6.2',
+  'gpt-6-luna': 'Luna 6',
+}
+
 export type ChatAttachment =
   | { kind: 'image' | 'pdf' | 'text'; name: string; data: string }
   | { kind: 'media'; name: string; mediaId: string; mediaType: 'image' | 'video' | 'pdf' }
@@ -23,10 +31,13 @@ export type StoredDesignChatMessage = {
   content: string
   attachments?: StoredChatAttachment[]
   webSources?: string[]
+  model?: DesignModel
+  elapsedMs?: number
 }
 
 export type DesignChatThread = { preferences?: string; id: string; messages: StoredDesignChatMessage[]; busy: boolean }
 export type DesignChatRequest = {
+  model?: DesignModel
   chatId: string
   message: { content: string; attachments: ChatAttachment[] }
   selectedId?: string

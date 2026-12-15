@@ -10,14 +10,14 @@ import { LiveEditorAccessError } from './emailAccess'
 import { NativeDraftError } from './emailDraft'
 import {
   DESIGN_CHAT_RUN_MS, MAX_SAVED_REFERENCE_IMAGES, MAX_CHAT_ATTACHMENTS, MAX_CHAT_BODY, MAX_CHAT_IMAGE, MAX_CHAT_MESSAGE, MAX_CHAT_MESSAGES,
-  MAX_CHAT_PDF, MAX_DESIGN_STEPS, type DesignChatEvent, type DesignReferenceImage, type DesignChatRequest, type DesignToolResult,
+  designModels, MAX_CHAT_PDF, MAX_DESIGN_STEPS, type DesignChatEvent, type DesignReferenceImage, type DesignChatRequest, type DesignToolResult,
   type StoredDesignChatMessage,
 } from './designChatProtocol'
 import type { DesignChatStore } from './designChatStore'
 import { captureCanvasTool, captureSitePreviewTool, designChatToolDefinitions, readReferenceImageTool } from './designChatTools'
 import { designKnowledge, designKnowledgeVersion } from './designKnowledge'
 
-export const designChatModel = 'gpt-6.3-astra'
+export const designChatModel = designModels[0]
 const image = z.string().max(MAX_CHAT_IMAGE).regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/)
 const filename = z.string().min(1).max(240)
 const attachment = z.discriminatedUnion('kind', [
@@ -29,6 +29,7 @@ const attachment = z.discriminatedUnion('kind', [
 const chatId = z.string().uuid()
 const requestSchema = z.object({
   chatId,
+  model: z.enum(designModels).optional(),
   message: z.object({
     content: z.string().max(MAX_CHAT_MESSAGE),
     attachments: z.array(attachment).max(MAX_CHAT_ATTACHMENTS * 2),
@@ -248,7 +249,7 @@ export function streamDesignChat(
         })) : []
         const agent = new Agent({
           name: 'Page design assistant',
-          model: designChatModel,
+          model: request.model ?? designChatModel,
           modelSettings: {
             reasoning: { effort: 'high' }, store: false, toolChoice: 'auto', parallelToolCalls: false, maxTokens: 16_000,
             preserveRawUsage: true,
@@ -265,7 +266,7 @@ export function streamDesignChat(
           if(event.type==='raw_model_stream_event' && event.data.type==='response_done'){
             const usage=event.data.response.rawUsage as {input_tokens?:number;input_tokens_details?:{cached_tokens?:number;cache_write_tokens?:number}}|undefined
             if(usage?.input_tokens)console.info('[design chat] Prompt usage',{
-              version:designKnowledgeVersion,input:usage.input_tokens,cached:usage.input_tokens_details?.cached_tokens,
+              model:request.model ?? designChatModel,version:designKnowledgeVersion,input:usage.input_tokens,cached:usage.input_tokens_details?.cached_tokens,
               written:usage.input_tokens_details?.cache_write_tokens,
             })
           }
@@ -289,6 +290,7 @@ export function streamDesignChat(
           console.warn('[design chat] Turn ended', { ...providerFailure(error), actions })
         }
         errorMessage = status === 429 ? 'OpenAI is rate-limiting this request. Try again shortly.'
+          : status === 404 && request.model ? 'This model is unavailable. Select another model and try again.'
           : actions >= MAX_DESIGN_STEPS ? 'This turn reached its editing limit. Send a follow-up to continue.'
           : 'The design assistant could not finish. Any applied changes are in the draft. You can send a follow-up.'
       }

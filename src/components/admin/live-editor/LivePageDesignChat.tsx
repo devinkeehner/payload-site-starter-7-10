@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { ArrowUp, Check, Paperclip, Square, X } from 'lucide-react'
-import { MAX_CHAT_MESSAGE } from '@/lib/live-editor/designChatProtocol'
+import { designModels, designModelLabels, MAX_CHAT_MESSAGE } from '@/lib/live-editor/designChatProtocol'
 import { designChatFileAccept } from './designChatAttachments'
 import type { usePageDesignChat } from './usePageDesignChat'
 import { ChatMessageContent } from '../ChatMessageContent'
@@ -19,7 +19,12 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
 
   return <section className={styles.panel} aria-label="Design chat">
     <header className={styles.header}>
-      <div><h2>Design a section</h2><small>Astra 6.3 · High · Fast</small></div>
+      <div><h2>Design assistant</h2>
+        <select className={styles.model} aria-label="Design model" value={chat.model}
+          disabled={working || chat.busyElsewhere} onChange={event => chat.selectModel(event.target.value)}>
+          {designModels.map(id => <option key={id} value={id}>{designModelLabels[id]} · High · Fast</option>)}
+        </select>
+      </div>
       <button type="button" onClick={chat.clear} disabled={!chat.available || !chat.messages.length}>New chat</button>
     </header>
     <div className={styles.playback}>
@@ -47,11 +52,12 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
     <div className={styles.transcript} ref={transcript} aria-label="Conversation">
       {!chat.messages.length && !chat.loading && !chat.error && <p className={styles.intro}>Describe a section, ask for a form, or have me pick a photo from your site gallery.</p>}
       {chat.messages.map(message => <article key={message.id} data-role={message.role}>
-        <strong>{message.role === 'user' ? 'You' : 'Design assistant'}</strong>
+        <strong>{message.role === 'user' ? 'You' : message.model ? designModelLabels[message.model] : 'Design assistant'}</strong>
+        {message.elapsedMs != null && <small className={styles.elapsed}> · {(message.elapsedMs / 1000).toFixed(1)}s</small>}
         {message.content && <ChatMessageContent content={message.content} plain={message.role === 'user'} webSources={message.webSources} />}
         {message.attachments?.length ? <small>{[...new Set(message.attachments.map(file => file.name))].join(' · ')}</small> : null}
       </article>)}
-      {chat.reply && <article data-role="assistant"><strong>Design assistant</strong><ChatMessageContent content={chat.reply} /></article>}
+      {chat.reply && <article data-role="assistant"><strong>{designModelLabels[chat.model]}</strong><ChatMessageContent content={chat.reply} /></article>}
       {chat.edits.length > 0 && <ol className={styles.edits} aria-label="Draft changes" aria-live="polite">
         {chat.edits.map((edit, index) => <li key={index}><Check size={14} aria-hidden="true" />{edit}</li>)}
       </ol>}

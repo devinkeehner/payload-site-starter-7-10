@@ -44,7 +44,7 @@ Use `live_editor_batch` for up to 24 local commands in one undo step. A failed c
 
 ## Rollout
 
-Deploy the matching public renderer before enabling the CMS changes. Existing layouts do not acquire new shared values until authored. The assistant requests gpt-6.3-astra with high reasoning and priority service. Verify account availability before rollout. Image generation uses OPENAI_API_KEY and optionally DESIGN_IMAGE_MODEL. Generating and uploading images writes to the current site's library. No keys are needed for placeholders.
+Deploy the matching public renderer before enabling the CMS changes. Existing layouts do not acquire new shared values until authored. Design chat defaults to Astra 6.3. The model picker switches between Astra 6.3, Sol 6.2 and Luna 6 for the next message, preserving history and remembering the selection in this browser. All request high reasoning and priority service. Reply times include tool calls. Verify account availability before rollout. Image generation uses OPENAI_API_KEY and optionally DESIGN_IMAGE_MODEL. Generating and uploading images writes to the current site's library. No keys are needed for placeholders.
 
 The map uses a [generalized Connecticut state outline](https://github.com/PublicaMundi/MappingAPI/blob/master/data/geojson/us-states.json). Add latitude and longitude to each location. It is not a district boundary or address lookup.
 

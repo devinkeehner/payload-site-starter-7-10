@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createDesignChatTools, captureCanvasTool, captureSitePreviewTool } from '@/lib/live-editor/designChatTools'
 import type { UnsteadyAgentBinding } from '@/lib/live-editor/siteTools'
 import {
-  MAX_CHAT_ATTACHMENTS, MAX_CHAT_BODY, MAX_CHAT_IMAGE, MAX_CHAT_MESSAGE,
+  designModels, type DesignModel, MAX_CHAT_ATTACHMENTS, MAX_CHAT_BODY, MAX_CHAT_IMAGE, MAX_CHAT_MESSAGE,
   type ChatAttachment, type DesignChatEvent, type DesignChatRequest, type DesignChatThread, type DesignToolCall,
 } from '@/lib/live-editor/designChatProtocol'
 import type { useDesignPlayback } from './useDesignPlayback'
@@ -55,6 +55,8 @@ const editVerbs: Record<string, string> = {
   reorder_design: 'Reordered', set_section_controls: 'Updated section controls', edit_design_styles: 'Updated layout styles', edit_array: 'Updated',
 }
 
+const modelKey = 'live-editor.design-model'
+
 function objectValue(value: unknown) {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {}
 }
@@ -70,6 +72,19 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
 }) {
   const url = `${apiURL}/design-chat`
   const [thread, setThread] = useState<DesignChatThread | null>(null)
+  const [model, setModel] = useState<DesignModel>(designModels[0])
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(modelKey)
+      setModel(designModels.find(id => id === stored) ?? designModels[0])
+    } catch { /* Browser storage is optional. */ }
+  }, [])
+  const selectModel = (value: string) => {
+    const next = designModels.find(id => id === value)
+    if (!next || pending.current) return
+    setModel(next)
+    try { localStorage.setItem(modelKey, next) } catch { /* Keep this session's choice. */ }
+  }
   const [draft, setDraft] = useState('')
   const [files, setFiles] = useState<PendingChatFile[]>([])
   const [reply, setReply] = useState('')
@@ -135,7 +150,7 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
         if (reference) attachments.push(reference)
       }
       const message = { content: draft.trim().slice(0, MAX_CHAT_MESSAGE), attachments }
-      const request: DesignChatRequest = { chatId: thread.id, message, ...(selectedId ? { selectedId } : {}) }
+      const request: DesignChatRequest = { chatId: thread.id, model, message, ...(selectedId ? { selectedId } : {}) }
       if (new TextEncoder().encode(JSON.stringify(request)).length > MAX_CHAT_BODY - 4_000) {
         throw new Error('These references are too large together. Remove or reduce a file.')
       }
@@ -254,7 +269,7 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
   }
 
   return {
-    playback, messages: thread?.messages ?? [], draft, setDraft, files, addFiles, reply, activity, edits, error, send, clear: () => updateThread(),
+    model, selectModel, playback, messages: thread?.messages ?? [], draft, setDraft, files, addFiles, reply, activity, edits, error, send, clear: () => updateThread(),
     preferences: thread?.preferences ?? '', savePreferences: (value: string) => updateThread(value),
     available: Boolean(thread && !thread.busy && !loading && !activity),
     loading, busyElsewhere: Boolean(thread?.busy && !activity),

@@ -64,6 +64,7 @@ export function designChatStore(req: PayloadRequest, scope: string) {
     },
 
     async begin(input: DesignChatRequest) {
+      const startedAt = Date.now()
       const runId = randomUUID()
       const message: StoredDesignChatMessage = {
         id: runId, role: 'user', content: input.message.content,
@@ -86,6 +87,7 @@ export function designChatStore(req: PayloadRequest, scope: string) {
         finish: async (content: string, extras?: { webSources?: string[]; references?: DesignReferenceImage[] }) => {
           const references = extras?.references
           const message = { id: randomUUID(), role: 'assistant' as const, content,
+            ...(input.model && { model: input.model, elapsedMs: Date.now() - startedAt }),
             ...(extras?.webSources?.length && { webSources: extras.webSources }),
             ...(references?.length && { attachments: references.map(({ kind, name }) => ({ kind, name })) }),
           }

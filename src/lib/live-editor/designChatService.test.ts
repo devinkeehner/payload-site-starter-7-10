@@ -87,7 +87,7 @@ describe('design chat', () => {
     }
   })
 
-  it('runs the real SDK tool loop and returns a screenshot to the model', async () => {
+  it.each([undefined, 'gpt-6.2-sol', 'gpt-6-luna'] as const)('runs the SDK tool loop with screenshots using %s', async model => {
     const screenshot = 'data:image/jpeg;base64,YWJj'
     const call = { id: chatId, name: 'live_editor_capture_canvas', arguments: { viewport: 'mobile' } }
     const fetch = vi.fn()
@@ -109,7 +109,7 @@ describe('design chat', () => {
       return browserResult
     })
     const request: DesignChatRequest = {
-      ...base, selectedId: 'card-1', message: { ...base.message, content:'Rename the heading only', attachments: [
+      ...base, model, selectedId: 'card-1', message: { ...base.message, content:'Rename the heading only', attachments: [
         { kind: 'image', name: 'reference.jpg', data: screenshot },
         { kind: 'pdf', name: 'reference.pdf', data: 'data:application/pdf;base64,YWJj' },
       ] },
@@ -138,7 +138,8 @@ describe('design chat', () => {
     expect(String(url)).toMatch(/\/responses$/)
     expect(new Headers(first.headers).get('authorization')).toBe('Bearer server-secret')
     const input = JSON.parse(first.body)
-    expect(input).toMatchObject({ model: 'gpt-6.3-astra', service_tier: 'priority', reasoning: { effort: 'high' }, store: false, stream: true, parallel_tool_calls: false })
+    expect(JSON.parse(fetch.mock.calls[1]![1].body).model).toBe(model ?? 'gpt-6.3-astra')
+    expect(input).toMatchObject({ model: model ?? 'gpt-6.3-astra', service_tier: 'priority', reasoning: { effort: 'high' }, store: false, stream: true, parallel_tool_calls: false })
     expect(input.input.at(-1).content[0].prompt_cache_breakpoint).toEqual({mode:'explicit'})
     expect(input.input.at(-1).content.slice(1).every((item:{prompt_cache_breakpoint?:unknown})=>!item.prompt_cache_breakpoint)).toBe(true)
     expect(input.tools.map((item: { name: string }) => item.name)).not.toContain('live_editor_discover_tools')
@@ -190,6 +191,8 @@ describe('design chat', () => {
   })
 
   it('validates the wire payloads without accepting client-supplied model history', async () => {
+    await expect(readDesignChatRequest(body({ ...base, model: 'anything' }))).rejects.toThrow(/invalid/)
+    await expect(readDesignChatRequest(body({ ...base, model: 'gpt-6.2-sol' }))).resolves.toMatchObject({ model: 'gpt-6.2-sol' })
     await expect(readDesignChatRequest(body(base))).resolves.toEqual(base)
     await expect(readDesignChatRequest(body({ ...base, message: {
       content: 'Use this.', attachments: [{ kind: 'image', name: 'example.jpg', data: 'https://example.test/image' }],

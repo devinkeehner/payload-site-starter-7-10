@@ -1,5 +1,10 @@
 .panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: .65rem; padding-bottom: .7rem; border-bottom: 1px solid var(--ue-line); }
+.header > div { min-width: 0; }
+.header button { flex-shrink: 0; }
+.model { margin-top: 5px; max-width: 100%; font: inherit; font-size: .77rem; padding: 4px; color: var(--ue-text); background: var(--ue-panel); border: 1px solid var(--ue-line); border-radius: 6px; cursor: pointer; }
+.model:disabled { cursor: wait; }
+.elapsed { color: var(--ue-muted); }
 .header h2 { margin: 0; font-size: 1.02rem; }
 .header button, .actions button, .files button { background: var(--ue-panel); color: var(--ue-text); border: 1px solid var(--ue-line); border-radius: 6px; padding: 5px 8px; }
 .transcript { min-height: 100px; flex: 1; overflow: auto; margin: 0 -.5rem; padding: .55rem .5rem; overflow-wrap: anywhere; }
