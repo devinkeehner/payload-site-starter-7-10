@@ -31,3 +31,9 @@
 .preferences summary { cursor: pointer; }
 .preferences form { display: grid; gap: .55rem; margin-top: .6rem; }
 .preferences textarea, .preferences button { display:block; box-sizing:border-box; width:100%; padding:.5rem; background:var(--ue-panel); color:var(--ue-text); border:1px solid var(--ue-line); border-radius:6px; font:inherit; }
+
+.playback { display:flex; align-items:center; gap:.65rem; min-height:36px; border-bottom:1px solid var(--ue-line); font-size:.78rem; }
+.playback label { display:flex; align-items:center; gap:.38rem; flex:none; cursor:pointer; }
+.playback input { margin:0; accent-color:#2563eb; }
+.playback span { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ue-muted); }
+.playback button { color:var(--ue-text); font:inherit; background:var(--ue-bg); padding:3px 8px; border:1px solid var(--ue-line); border-radius:6px; }

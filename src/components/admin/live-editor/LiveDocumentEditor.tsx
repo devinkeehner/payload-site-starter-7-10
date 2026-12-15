@@ -24,6 +24,7 @@ import { designSlotId, findUnsteadyCanvasElement, useUnsteadyDrag, type DesignPo
 import { useUnsteadyHistory } from './useUnsteadyHistory'
 import { useUnsteadyAgentTools, type UnsteadyAgentBinding } from './useUnsteadyAgentTools'
 import { LivePageDesignChat } from './LivePageDesignChat'
+import { useDesignPlayback } from './useDesignPlayback'
 import { usePageDesignChat } from './usePageDesignChat'
 import { captureDesignCanvas } from './designChatCanvas'
 import { stageSitePreview } from './designChatSiteCapture'
@@ -225,6 +226,12 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
     }), onCancel: () => announce('Move cancelled.'), scroller, revision: history.revision,
   })
 
+  const applyAgentEdit: UnsteadyAgentBinding['commit'] = result => {
+    setActiveText(null)
+    commit(result.document)
+    setSelected(result.selectedId == null ? null : String(result.selectedId))
+    announce('Draft updated. Undo restores the previous version.')
+  }
   const agentBinding: UnsteadyAgentBinding = {
     ...(kind === 'page' ? {
       review: (viewport,signal,reference)=>reviewLayout(scroller.current,apiURL,agentBinding,viewport,signal,reference),
@@ -267,17 +274,25 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
     } : {}),
     getState: () => ({ ...getCurrent(), schemas }),
     commit: result => {
-      setActiveText(null); measure(); commit(result.document)
-      setSelected(result.selectedId == null ? null : String(result.selectedId))
-      announce('Draft updated. Undo restores the previous version.')
+      measure()
+      applyAgentEdit(result)
     },
     undo: () => { setActiveText(null); measure(); undo() },
     redo: () => { setActiveText(null); measure(); redo() },
     preview: { read: () => readUnsteadyPreview(scroller.current), scroll: target => scrollUnsteadyPreview(scroller.current, target) },
   }
   const agentTools = useUnsteadyAgentTools(agentBinding)
+  const designing = kind === 'page' && panel === 'design' && panelOpen
+  const playback = useDesignPlayback(scroller, history.revision, designing)
   const designChat = usePageDesignChat({
-    apiURL, enabled: kind === 'page' && panel === 'design' && panelOpen, binding: agentBinding, selectedId: selected,
+    apiURL, enabled: designing, selectedId: selected, playback,
+    binding: {
+      ...agentBinding,
+      commit: result => {
+        playback.player.before()
+        applyAgentEdit(result)
+      },
+    },
     showEdit: async (id, signal) => {
       if (!id) return
       await new Promise<void>(resolve => {
@@ -287,14 +302,6 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
       if (signal.aborted) return
       const block = findUnsteadyCanvasElement(scroller.current, `[data-unsteady-block="${CSS.escape(id)}"]`)
       if (!block) return
-      try { scrollUnsteadyPreview(scroller.current, { blockId: id }) } catch { /* Still highlight a visible block. */ }
-      const border = 'inset 0 0 0 3px #8b5cf6'
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      block.animate(reducedMotion ? [{ boxShadow: border }, { boxShadow: border }] : [
-        { boxShadow: 'inset 0 0 0 0 transparent' },
-        { boxShadow: border, offset: 0.25 }, { boxShadow: border, offset: 0.8 },
-        { boxShadow: 'inset 0 0 0 0 transparent' },
-      ], { duration: 410, easing: 'ease-out' })
       const section = block.closest('[data-unsteady-block-type="composableSection"]') ?? block
       return { label: block.getAttribute('aria-label')?.split(': ').at(-1), heading: section.querySelector('h1,h2,h3,h4')?.textContent?.trim().slice(0,180) }
     },

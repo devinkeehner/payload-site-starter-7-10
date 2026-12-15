@@ -7,6 +7,7 @@ import {
   MAX_CHAT_ATTACHMENTS, MAX_CHAT_BODY, MAX_CHAT_IMAGE, MAX_CHAT_MESSAGE,
   type ChatAttachment, type DesignChatEvent, type DesignChatRequest, type DesignChatThread, type DesignToolCall,
 } from '@/lib/live-editor/designChatProtocol'
+import type { useDesignPlayback } from './useDesignPlayback'
 import { captureDesignSite } from './designChatSiteCapture'
 import { prepareDesignChatFile, readDesignChatReference, uploadDesignChatFile, type PendingChatFile } from './designChatAttachments'
 
@@ -58,9 +59,10 @@ function objectValue(value: unknown) {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {}
 }
 
-export function usePageDesignChat({ apiURL, enabled, binding, selectedId, capture, showEdit }: {
+export function usePageDesignChat({ apiURL, enabled, binding, selectedId, capture, showEdit, playback }: {
   apiURL: string
   enabled: boolean
+  playback: ReturnType<typeof useDesignPlayback>
   binding: UnsteadyAgentBinding
   selectedId: string | null
   capture: (input: unknown, signal: AbortSignal) => Promise<{ screenshot: string; info: unknown }>
@@ -145,6 +147,7 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
         setFiles(current => current.map(item => item.id === pendingFile.id ? { ...item, uploaded } : item))
         attachments.push(uploaded)
       }
+      playback.player.inspect(selectedId)
       setActivity('Thinking')
       const response = await chatFetch(url, signal, request)
       signal.throwIfAborted()
@@ -157,7 +160,12 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
       const next = await readChatEvents(response, delta => setReply(text => text + delta), async call => {
         signal.throwIfAborted()
         const tool = tools.get(call.name)
-        setActivity(tool?.title ?? (call.name === captureSitePreviewTool.name ? captureSitePreviewTool.title : captureCanvasTool.title))
+        const args = objectValue(call.arguments)
+        if (tool?.annotations.readOnlyHint) playback.player.inspect(args.blockId)
+        if (call.name === captureCanvasTool.name) playback.player.skip()
+        setActivity(call.name === captureSitePreviewTool.name
+          ? 'Checking ' + (args.viewport === 'mobile' ? 'phone' : args.viewport === 'tablet' ? 'tablet' : 'desktop') + ' preview'
+          : tool?.title ?? captureCanvasTool.title)
         let output: string
         let screenshot: string | undefined
         let changed: { id: string | null; operation: string } | undefined
@@ -200,7 +208,6 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
           if (heading) output = JSON.stringify({...JSON.parse(output),heading})
           signal.throwIfAborted()
           setEdits(current => [...current, label ? `${verb} ${label}` : changed.id ? `${verb} a draft block` : editVerbs[changed.operation] ?? 'Updated the draft'])
-          await new Promise(resolve => setTimeout(resolve, 420))
         }
         signal.throwIfAborted()
         if (output.length > 64_000) output = JSON.stringify({
@@ -247,12 +254,12 @@ export function usePageDesignChat({ apiURL, enabled, binding, selectedId, captur
   }
 
   return {
-    messages: thread?.messages ?? [], draft, setDraft, files, addFiles, reply, activity, edits, error, send, clear: () => updateThread(),
+    playback, messages: thread?.messages ?? [], draft, setDraft, files, addFiles, reply, activity, edits, error, send, clear: () => updateThread(),
     preferences: thread?.preferences ?? '', savePreferences: (value: string) => updateThread(value),
     available: Boolean(thread && !thread.busy && !loading && !activity),
     loading, busyElsewhere: Boolean(thread?.busy && !activity),
     retry: () => { setError(''); setRefresh(value => value + 1) },
-    stop: () => pending.current?.abort(),
+    stop: () => { playback.player.skip(); pending.current?.abort() },
     removeFile: (id: string) => setFiles(current => current.filter(item => item.id !== id)),
     useInDraft: (id: string, checked: boolean) => setFiles(current => current.map(item => item.id === id ? { ...item, useInDraft: checked } : item)),
   }

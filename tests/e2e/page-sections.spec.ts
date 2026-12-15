@@ -467,7 +467,111 @@ test('Design chat places a pasted image in a gallery and inspects the rendered p
   await expect(page.getByText('I added the uploaded photo to your gallery.')).toHaveCount(0)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Design', exact: true }).click()
-  await expect(page.getByText('Describe a section, ask for an edit, or attach a reference.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Describe a section, ask for a form, or have me pick a photo from your site gallery.', { exact: false })).toBeVisible()
   await expect(page.getByText('The gallery is ready.')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('Design chat plays a markup section without delaying the draft or changing undo history', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000)
+  const { errors } = await mockPageEditor(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const thread = { id: 'playback', messages: [], busy: false }
+  let revision = 0
+  const markup =
+    '<Page><Section title="Contact" background="navy" padding="xl"><Container width="980" style="display:grid;gap:24px;color:white">' +
+    '<Heading editable="Headline" size="display">How can we help?</Heading><Text editable="Introduction">Find the right place to start.</Text>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">' +
+    ['District office', 'Capitol office']
+      .map(
+        (title, i) =>
+          '<div style="background-color:#ffffff;color:#000042;padding:28px;border-radius:14px;display:grid;gap:16px">' +
+          '<Heading ref="office' +
+          i +
+          '">' +
+          title +
+          '</Heading><Text ref="details' +
+          i +
+          '">' +
+          (i ? 'Ask about a bill or committee hearing.' : 'Get help with a state agency.') +
+          '</Text>' +
+          '<Button ref="contact' +
+          i +
+          '" href="/contact">Contact us</Button></div>',
+      )
+      .join('') +
+    '</div></Container></Section></Page>'
+  await page.route('**/budget-detail/design-chat', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: thread })
+    const call = {
+      id: 'build',
+      name: 'live_editor_write_markup',
+      arguments: { expectedRevision: revision, markup },
+    }
+    return route.fulfill({
+      body: [
+        { type: 'tool', call },
+        { type: 'done', thread },
+      ]
+        .map((event) => JSON.stringify(event) + '\n')
+        .join(''),
+    })
+  })
+  await page.route('**/budget-detail/design-chat/tool', (route) => {
+    const result = JSON.parse(route.request().postDataJSON().output)
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/live-editor/pages/budget-detail', { waitUntil: 'domcontentloaded' })
+  const frame = page.frameLocator('iframe[data-unsteady-viewport]')
+  await expect(frame.getByRole('group', { name: 'Page layout' })).toBeVisible({ timeout: 35000 })
+  await page.getByRole('button', { name: 'Design', exact: true }).click()
+  const follow = page.getByRole('checkbox', { name: 'Follow AI' })
+  const skip = page.getByRole('button', { name: 'Skip animation' })
+  const send = async () => {
+    revision = (await command(page, 'live_editor_read_document')).structuredContent.revision!
+    const composer = page.getByRole('textbox', { name: 'Message the design assistant' })
+    await composer.fill('Add a contact section with cards for the district and Capitol offices.')
+    await composer.press('Enter')
+  }
+  await send()
+  await expect(skip).toBeVisible()
+  const last = frame.getByText('Ask about a bill or committee hearing.', { exact: true })
+  await expect(last).toBeAttached()
+  expect(await last.evaluate((el) => getComputedStyle(el.closest('[data-unsteady-block]')!).opacity)).toBe(
+    '0',
+  )
+  await expect(page.locator('[data-unsteady-document]')).toHaveAttribute('data-revision', '1')
+  await expect(skip).toBeHidden({ timeout: 10000 })
+  await expect(last).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('assembled.jpg') })
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
+  await undo.click()
+  await expect(last).toHaveCount(0)
+  await expect(undo).toBeDisabled()
+  await send()
+  await skip.click()
+  await expect(skip).toBeHidden()
+  await expect(last).toBeVisible()
+  await undo.click()
+  await follow.uncheck()
+  await send()
+  await expect(last).toBeAttached()
+  await expect(skip).toBeHidden()
+  expect(await last.evaluate((el) => getComputedStyle(el.closest('[data-unsteady-block]')!).opacity)).toBe(
+    '1',
+  )
+  await undo.click()
+  await follow.check()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Mobile preview' }).click()
+  await send()
+  await expect(last).toBeAttached()
+  await expect(skip).toBeHidden()
+  expect(await last.evaluate((el) => getComputedStyle(el.closest('[data-unsteady-block]')!).opacity)).toBe(
+    '1',
+  )
   expect(errors).toEqual([])
 })

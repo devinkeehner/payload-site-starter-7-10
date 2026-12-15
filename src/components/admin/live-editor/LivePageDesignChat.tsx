@@ -22,6 +22,14 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
       <div><h2>Design a section</h2><small>Astra 6.3 · High · Fast</small></div>
       <button type="button" onClick={chat.clear} disabled={!chat.available || !chat.messages.length}>New chat</button>
     </header>
+    <div className={styles.playback}>
+      <label><input type="checkbox" checked={chat.playback.following}
+        onChange={event => chat.playback.setFollowing(event.target.checked)} /> Follow AI</label>
+      {chat.playback.message && <>
+        <span title={chat.playback.message}>{chat.playback.message}</span>
+        <button type="button" onClick={chat.playback.player.skip} aria-label="Skip animation">Skip</button>
+      </>}
+    </div>
     <details className={styles.preferences}>
       <summary>Design preferences</summary>
       <form onSubmit={event => {
