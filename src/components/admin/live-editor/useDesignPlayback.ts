@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import type { SlotDescriptor } from '@/lib/live-editor/document'
 import { findUnsteadyCanvasElement } from './useUnsteadyDrag'
 
 type Part = {
@@ -10,6 +11,7 @@ type Part = {
   top: number
   left: number
   depth: number
+  rootId: string
   section: number
 }
 type Step = { part: Part; animation: Animation; label: string }
@@ -19,7 +21,12 @@ const cards = '[data-density][data-accent] > button'
 const motionOff = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Read the actual responsive grid rather than assuming markup order equals visual order.
-function parts(root: HTMLElement) {
+function parts(root: HTMLElement, slots: SlotDescriptor[]) {
+  // Rerendered rich text and editor controls can get fresh DOM IDs even when
+  // nothing changed. Compare the draft payload, never serialized HTML.
+  const records = new Map(
+    slots.flatMap((slot) => slot.items.map((item) => [String(item.id), item] as const)),
+  )
   const sections = new Map<Element, number>()
   const result: Part[] = []
   for (const element of root.querySelectorAll<HTMLElement>([block, group, cards].join(','))) {
@@ -35,25 +42,20 @@ function parts(root: HTMLElement) {
       if (node.matches(block + ',' + group)) depth++
     }
     if (!sections.has(section)) sections.set(section, sections.size)
+    const owner = element.closest<HTMLElement>(block)?.dataset.unsteadyBlock
+    const record = owner ? records.get(owner) : undefined
+    const index = card ? Array.from(wrapper!.children).indexOf(element) : -1
     const key = card
-      ? element.closest<HTMLElement>(block)?.dataset.unsteadyBlock +
-        ':card:' +
-        Array.from(wrapper!.children).indexOf(element)
+      ? owner + ':card:' + index
       : (element.dataset.unsteadyBlock ?? element.dataset.unsteadyZone)
     if (!key) continue
     const label =
       (card && 'choice card') ||
-      wrapper?.dataset.designName ||
       element.dataset.designGroup ||
       element.getAttribute('aria-label')?.split(': ')[0] ||
       (depth <= 1 ? 'section' : 'container')
-    // Ignore selection handles, focus and other transient editor chrome.
-    const content = shell
-      ? ''
-      : Array.from(element.children)
-          .filter((child) => !child.hasAttribute('data-design-chat-chrome'))
-          .map((child) => child.outerHTML)
-          .join('')
+    const content =
+      card && Array.isArray(record?.items) ? record.items[index] : shell ? null : record
     const signature = JSON.stringify([
       element.getAttribute('style'),
       wrapper?.getAttribute('style'),
@@ -70,6 +72,7 @@ function parts(root: HTMLElement) {
       label,
       shell,
       depth,
+      rootId: section.dataset.unsteadyBlock!,
       section: sections.get(section)!,
       top: rect.top,
       left: rect.left,
@@ -106,6 +109,8 @@ function follow(element: HTMLElement) {
 // Only Web Animations are queued. The document and history already contain the full edit.
 class CanvasPlayer {
   enabled = true
+  private revision = -1
+  private slots: SlotDescriptor[] = []
   private previous?: Map<string, string>
   private queue: Step[] = []
   private running = new Set<Animation>()
@@ -172,10 +177,15 @@ class CanvasPlayer {
 
   before = () => {
     const root = this.root()
-    if (this.enabled && root) this.previous = new Map(parts(root).map((p) => [p.key, p.signature]))
+    if (this.enabled && root)
+      this.previous = new Map(parts(root, this.slots).map((p) => [p.key, p.signature]))
   }
 
-  after = () => {
+  after = (slots: SlotDescriptor[], revision: number) => {
+    const previousSlots = this.slots
+    this.slots = slots
+    if (this.revision === revision) return
+    this.revision = revision
     const before = this.previous
     this.previous = undefined
     const root = this.root()
@@ -183,8 +193,16 @@ class CanvasPlayer {
       this.skip()
       return
     }
-    const changes = parts(root)
-      .filter((p) => before.get(p.key) !== p.signature)
+    const roots = (list: SlotDescriptor[]) =>
+      list.find((s) => s.ownerId === 'root' && s.path === 'layout')?.items ?? []
+    const previousRoots = new Map(roots(previousSlots).map((item) => [item.id, item]))
+    const changed = new Set(
+      roots(slots)
+        .filter((item) => JSON.stringify(previousRoots.get(item.id)) !== JSON.stringify(item))
+        .map((item) => String(item.id)),
+    )
+    const changes = parts(root, slots)
+      .filter((p) => changed.has(p.rootId) && before.get(p.key) !== p.signature)
       .sort(visualOrder)
     if (!changes.length) return
     if (motionOff()) {
@@ -249,6 +267,7 @@ class CanvasPlayer {
 
 export function useDesignPlayback(
   scroller: RefObject<HTMLElement | null>,
+  slots: SlotDescriptor[],
   revision: number,
   enabled: boolean,
 ) {
@@ -270,7 +289,7 @@ export function useDesignPlayback(
     }
   }, [player, enabled, following])
   useLayoutEffect(() => {
-    player.after()
-  }, [player, revision])
+    player.after(slots, revision)
+  }, [player, slots, revision])
   return { player, message, following, setFollowing }
 }

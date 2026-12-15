@@ -283,7 +283,7 @@ export function LiveDocumentEditor({ initialPage, schemas, onSave, onPreview, pr
   }
   const agentTools = useUnsteadyAgentTools(agentBinding)
   const designing = kind === 'page' && panel === 'design' && panelOpen
-  const playback = useDesignPlayback(scroller, history.revision, designing)
+  const playback = useDesignPlayback(scroller, slots, history.revision, designing)
   const designChat = usePageDesignChat({
     apiURL, enabled: designing, selectedId: selected, playback,
     binding: {
