@@ -269,11 +269,18 @@ it('validates every serialized design tool before build',async()=>{
  expect(request.input[0].content[0].text).toContain('sectionChoices')
  expect(request.input[0].content[0].text).not.toContain('Use navy accents')
  expect(request.tool_choice.tools.some((t:{type:string})=>t.type.startsWith('web_search'))).toBe(true)
+ // Exercise both cache boundaries on a synthetic request. Keep the tool list and
+ // shared manual identical across builds and vary only the short-lived user text.
+ const checkInput = [request.input[0],{role:'user',content:[
+   {...request.input.at(-1).content[0],text:'Do not call tools. Reply OK. Schema check '+(process.env.RENDER_GIT_COMMIT?.slice(0,8)??'local')},
+   {type:'input_text',text:'There is no live draft for this test.'},
+ ]}]
+ expect(checkInput[1].content[0].prompt_cache_breakpoint).toEqual({mode:'explicit'})
  const required = process.env.DESIGN_SCHEMA_CHECK==='1'
  if(required || (process.env.RENDER && process.env.OPENAI_API_KEY && process.env.DESIGN_SCHEMA_CHECK==='build')){
   const key=process.env.OPENAI_API_KEY
   if(!key)throw new Error('Set OPENAI_API_KEY for the live tool check')
-  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:request.model,tools:request.tools,tool_choice:request.tool_choice,prompt_cache_options:request.prompt_cache_options,prompt_cache_key:request.prompt_cache_key,input:[request.input[0],{role:'user',content:'Do not use tools. Reply OK.'}],max_output_tokens:128,store:false,service_tier:'priority',reasoning:{effort:'high'}}),signal:AbortSignal.timeout(30000)}).catch(()=>{
+  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:request.model,tools:request.tools,tool_choice:request.tool_choice,prompt_cache_options:request.prompt_cache_options,prompt_cache_key:request.prompt_cache_key,input:checkInput,max_output_tokens:128,store:false,service_tier:'priority',reasoning:{effort:'high'}}),signal:AbortSignal.timeout(30000)}).catch(()=>{
     if(required)throw new Error('Design provider unreachable')
     console.warn('Live design tool check skipped: provider unreachable')
     return null

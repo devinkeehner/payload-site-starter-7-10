@@ -143,3 +143,23 @@ it('supports structured chart, video and calculator data and rejects invalid or 
   const result = await invoke('write_markup', { markup: page, expectedRevision: 0 })
   expect(result.isError, JSON.stringify(result.structuredContent)).toBeFalsy()
 })
+
+it('changes grid appearance via compact markup without rewriting rows, IDs or inspector bindings', async () => {
+  const { get, invoke } = draft()
+  const page = '<Page>' + markup.replace('<Section ', '<Section title="Options" ') + '</Page>'
+  await invoke('write_markup', { markup: page, expectedRevision: 0 })
+  const before = structuredClone(get().document)
+  const first = readMarkup(get()).sections[0]!
+  if (!('markup' in first) || typeof first.markup !== 'string') throw new Error('Missing section markup')
+  expect(first.markup).toContain('<ChoiceGrid')
+  const result = await invoke('write_markup', {
+    blockId: first.blockId,
+    expectedRevision: 1,
+    markup: first.markup
+      .replace('accent="red"', 'accent="navy"')
+      .replace('columns="4"', 'columns="3"'),
+  })
+  expect(result.isError).toBeFalsy()
+  Object.assign((before.layout![0]!.children as object[])[1]!, { columns: '3', cardAccent: 'navy' })
+  expect(get().document).toEqual(before)
+})
