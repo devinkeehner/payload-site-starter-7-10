@@ -306,3 +306,15 @@ it('validates every serialized design tool before build',async()=>{
  }
  }finally{vi.unstubAllEnvs()}
 },35000)
+
+it('guides a blank page build toward a first visible section without changing tool availability', async () => {
+  const provider = vi.fn().mockResolvedValueOnce(action('read_document', {})).mockResolvedValueOnce(success())
+  const execute = vi.fn().mockResolvedValue({ id: chatId, output: '{"ok":true,"data":{"revision":0,"blocks":[]}}' })
+  const [first, next] = await exercise('Make a whole page', provider, execute)
+  expect(first.input[0].content[0].text).toContain('one section per tool call')
+  expect(next.tools).toEqual(first.tools)
+  const output = JSON.parse(next.input.find((item: { type: string }) => item.type === 'function_call_output').output)
+  expect(output.pageBuildHint).toContain('write the hero now')
+  expect(output.secondsRemaining).toBeGreaterThan(0)
+  expect(output.data.revision).toBe(0)
+})

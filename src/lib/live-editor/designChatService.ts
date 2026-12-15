@@ -123,6 +123,7 @@ export function streamDesignChat(
   request: DesignChatRequest, apiKey: string, userId: string, requestSignal: AbortSignal,
   run: RunningChat, runTool: DesignChatStore['runTool'], resources?: DesignResourceContext,
 ) {
+  const deadline = Date.now() + DESIGN_CHAT_RUN_MS
   const abort = new AbortController()
   const signal = AbortSignal.any([requestSignal, abort.signal, AbortSignal.timeout(DESIGN_CHAT_RUN_MS)])
   const encoder = new TextEncoder()
@@ -169,7 +170,11 @@ export function streamDesignChat(
         })] : []
         const browserTools = designChatToolDefinitions.map(definition => tool({
           name: definition.name,
-          description: definition.name==='live_editor_write_markup' ? 'Use the design manual syntax. With blockId edit one section; without it insert a Page. One undo step.' : definition.description,
+          description: definition.name === 'live_editor_write_markup'
+            ? 'Preferred for page builds. Insert the hero first, then one <Page><Section title="…">…</Section></Page> per call using the returned revision. With blockId edit one existing section. One undo step per call.'
+            : definition.name === 'live_editor_batch'
+              ? definition.description + ' For page builds, group changes within one section only. Submit each new section separately.'
+              : definition.description,
           parameters: definition.parameters as NonStrictParameters,
           strict: false,
           errorFunction: null,
@@ -179,6 +184,21 @@ export function streamDesignChat(
             if (++actions > MAX_DESIGN_STEPS) throw new Error('Design tool limit reached')
             const response = await runTool(definition.name, args, call => send({ type: 'tool', call }), signal)
             nextParagraph = Boolean(answer)
+            // Keep turn-specific timing after the shared cached manual. Give the
+            // model a chance to budget review time even after a rejected write.
+            if (!response.screenshot && ['live_editor_read_document', 'live_editor_read_markup',
+              'live_editor_write_markup', 'live_editor_design_section', 'live_editor_insert_section', 'live_editor_batch'].includes(definition.name)) {
+              try {
+                const result = JSON.parse(response.output)
+                if (!result || typeof result !== 'object' || Array.isArray(result)) return response.output
+                const empty = definition.name.startsWith('live_editor_read_') && result.ok && (result.data?.blocks?.length === 0 || result.data?.sections?.length === 0)
+                return JSON.stringify({
+                  ...result,
+                  secondsRemaining: Math.max(0, Math.floor((deadline - Date.now()) / 1000)),
+                  ...(empty && { pageBuildHint: 'For a new page, write the hero now. Continue one section per call.' }),
+                })
+              } catch { /* Preserve plain text or partial tool results. */ }
+            }
             return response.screenshot ? [
               { type: 'text', text: response.output },
               { type: 'image', image: response.screenshot, detail: 'high' },

@@ -163,3 +163,20 @@ it('changes grid appearance via compact markup without rewriting rows, IDs or in
   Object.assign((before.layout![0]!.children as object[])[1]!, { columns: '3', cardAccent: 'navy' })
   expect(get().document).toEqual(before)
 })
+
+it('builds the cached manual examples as separate editable revisions, hero first', async () => {
+  const { incrementalExamples } = await import('./designKnowledge')
+  const { invoke, get, commit } = draft()
+  let revision = 0
+  for (const markup of incrementalExamples) {
+    const result = await invoke('write_markup', { markup, expectedRevision: revision })
+    expect(result.isError, JSON.stringify(result.structuredContent)).not.toBe(true)
+    revision = (result.structuredContent as { revision: number }).revision
+    expect(get().document.layout).toHaveLength(revision)
+  }
+  expect(commit).toHaveBeenCalledTimes(2)
+  expect(get().document.layout?.map(section => section.title)).toEqual(['Welcome', 'Route'])
+  expect(get().document.layout?.[0]?.inspector).toMatchObject([
+    { label: 'Headline' }, { label: 'Introduction' }, { label: 'Hero photo' },
+  ])
+})
