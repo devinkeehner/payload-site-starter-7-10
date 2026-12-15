@@ -141,7 +141,7 @@ describe('design chat', () => {
     expect(input).toMatchObject({ model: 'gpt-6.3-astra', service_tier: 'priority', reasoning: { effort: 'high' }, store: false, stream: true, parallel_tool_calls: false })
     expect(input.input.at(-1).content[0].prompt_cache_breakpoint).toEqual({mode:'explicit'})
     expect(input.input.at(-1).content.slice(1).every((item:{prompt_cache_breakpoint?:unknown})=>!item.prompt_cache_breakpoint)).toBe(true)
-    expect(input.tools.map((item: { name: string }) => item.name)).toContain('live_editor_discover_tools')
+    expect(input.tools.map((item: { name: string }) => item.name)).not.toContain('live_editor_discover_tools')
     expect(input.tools.map((item: { name: string }) => item.name)).not.toContain('live_editor_save_section')
     expect(input.input).toEqual(expect.arrayContaining([
       expect.objectContaining({ role: 'assistant' }),
@@ -210,31 +210,31 @@ async function exercise(content:string,provider:ReturnType<typeof vi.fn>,execute
  return provider.mock.calls.map(([,init])=>JSON.parse(init.body))
 }
 
-it('discovers optional groups and isolates a rejected tool without replaying edits',async()=>{
+it('offers specialist tools immediately and isolates a rejected tool without replaying edits',async()=>{
  const provider=vi.fn().mockResolvedValueOnce(action('edit_draft',{}))
- .mockResolvedValueOnce(action('discover_tools',{group:'media'}))
  .mockResolvedValueOnce(new Response(JSON.stringify({error:{code:'invalid_function_parameters',message:"Invalid schema for function 'live_editor_import_image'",param:'tools[2].parameters'}}),{status:400,headers:{'Content-Type':'application/json'}}))
  .mockResolvedValueOnce(success())
  const execute=vi.fn().mockResolvedValue({id:chatId,output:'{"changed":true}'})
  const requests=await exercise('Rename a label',provider,execute)
  expect(execute).toHaveBeenCalledTimes(1)
- expect(requests).toHaveLength(4)
- expect(requests[0].tools).toEqual(requests[2].tools)
- expect(requests[0].input[0]).toEqual(requests[2].input[0])
- const names=requests.map(r=>r.tool_choice.tools.map((t:{name:string})=>t.name))
- expect(names[0]).not.toContain('live_editor_import_image')
- expect(names[2]).toContain('live_editor_import_image')
- expect(names[3]).not.toContain('live_editor_import_image')
- expect(names[3]).toContain('live_editor_browse_gallery')
+ expect(requests).toHaveLength(3)
+ expect(requests[0].tools).toEqual(requests[1].tools)
+ expect(requests[0].input[0]).toEqual(requests[1].input[0])
+ const names=requests.map(r=>r.tools.map((t:{name:string})=>t.name))
+ expect(names[0]).toContain('live_editor_import_image')
+ expect(names[2]).toEqual(names[0].filter((name:string)=>name!=='live_editor_import_image'))
+ expect(names[2]).toContain('live_editor_browse_gallery')
  expect(JSON.stringify(requests[0].input)).toContain('Use navy accents')
 })
 
-it('checks the selection and the changed section across three viewports',async()=>{
- const provider=vi.fn().mockResolvedValueOnce(action('style_interactive_cards',{})).mockResolvedValueOnce(success())
- const execute=vi.fn(async(name:string)=>({id:chatId,output:name.endsWith('cards')?'{"changed":true,"heading":"Relief"}':'{}',screenshot:name.includes('capture')?'data:image/jpeg;base64,YWJj':undefined}))
+it('only runs the visual checks requested by the model, even with a selection',async()=>{
+ const preview={viewport:'mobile',heading:'Relief'}
+ const provider=vi.fn().mockResolvedValueOnce(action('style_interactive_cards',{}))
+   .mockResolvedValueOnce(action('capture_site_preview',preview)).mockResolvedValueOnce(success())
+ const execute=vi.fn(async(name:string,_args:unknown)=>({id:chatId,output:name.endsWith('cards')?'{"changed":true,"heading":"Relief"}':'{}',screenshot:name.includes('capture')?'data:image/jpeg;base64,YWJj':undefined}))
  await exercise('Style the cards',provider,execute,'selected')
- expect(execute.mock.calls.map(call=>call[0])).toEqual(['capture_canvas','style_interactive_cards','diagnostics','capture_site_preview','capture_site_preview','capture_site_preview'].map(x=>'live_editor_'+x))
- expect((execute.mock.calls as unknown[][]).slice(-3).map(call=>call[1])).toEqual(['desktop','tablet','mobile'].map(viewport=>({viewport,heading:'Relief'})))
+ expect(execute.mock.calls.map(call=>call[0])).toEqual(['live_editor_style_interactive_cards','live_editor_capture_site_preview'])
+ expect(execute.mock.calls[1]?.[1]).toEqual(preview)
 })
 
 it('validates every serialized design tool before build',async()=>{
@@ -242,7 +242,12 @@ it('validates every serialized design tool before build',async()=>{
  vi.stubEnv('DESIGN_REFERENCE_CAPTURE_URL','https://example.org/capture')
  vi.stubEnv('DESIGN_REFERENCE_CAPTURE_TOKEN','test')
  try{
- const [request]=await exercise('Build a gallery, form, chart, mobile layout, reference and search online',vi.fn().mockResolvedValueOnce(success()))
+ const [request]=await exercise('Rename a label',vi.fn().mockResolvedValueOnce(success()))
+ const [visual]=await exercise('Build a gallery, form, chart, mobile layout, reference and search online',vi.fn().mockResolvedValueOnce(success()))
+ expect(visual.tools).toEqual(request.tools)
+ expect(visual.input[0]).toEqual(request.input[0])
+ expect(visual.tool_choice).toBe('auto')
+ expect(request.tool_choice).toBe('auto')
  const {designChatToolDefinitions}=await import('./designChatTools')
  const {designResourceDefinitions}=await import('./designResourceSchemas')
  const names=new Set<string>()
@@ -268,7 +273,7 @@ it('validates every serialized design tool before build',async()=>{
  expect(request.input[0]).toMatchObject({role:'developer',content:[{type:'input_text',prompt_cache_breakpoint:{mode:'explicit',ttl:'12h'}}]})
  expect(request.input[0].content[0].text).toContain('sectionChoices')
  expect(request.input[0].content[0].text).not.toContain('Use navy accents')
- expect(request.tool_choice.tools.some((t:{type:string})=>t.type.startsWith('web_search'))).toBe(true)
+ expect(request.tools.some((t:{type:string})=>t.type.startsWith('web_search'))).toBe(true)
  // Exercise both cache boundaries on a synthetic request. Keep the tool list and
  // shared manual identical across builds and vary only the short-lived user text.
  const checkInput = [request.input[0],{role:'user',content:[

@@ -1,4 +1,4 @@
-import { groups, providerFailure, resilientModel, routeDesign, type Group } from './designRouting'
+import { providerFailure, resilientModel } from './designModel'
 import { createHash } from 'node:crypto'
 import { Agent, OpenAIProvider, Runner, assistant, tool, user, webSearchTool, type AgentInputItem, type ToolCallOutputContent } from '@openai/agents'
 import { z } from 'zod'
@@ -73,10 +73,6 @@ export const readDesignPreferences = (request: Request) =>
 export const readDesignChatReset = (request: Request) =>
   readDesignChatJSON(request, z.object({ chatId }).strict(), 1_000)
 
-function draftChanged(output: string) {
-  try { return JSON.parse(output)?.changed === true } catch { return false }
-}
-
 export function buildDesignChatInput(history: StoredDesignChatMessage[], request: DesignChatRequest, references: DesignReferenceImage[] = [], preferences?: string): AgentInputItem[] {
   const recent = history.slice(1 - MAX_CHAT_MESSAGES).map(message => {
     if (message.role === 'assistant') return assistant(message.content)
@@ -142,29 +138,12 @@ export function streamDesignChat(
       let webSources: string[] = []
       const captured: DesignReferenceImage[] = []
       try {
-        const route = routeDesign(request)
         const disabled = new Set<string>()
         const provider = new OpenAIProvider({ apiKey, useResponses: true })
         const runner = new Runner({ modelProvider: { getModel: async name => resilientModel(
-          await provider.getModel(name), disabled, text => send({ type: 'activity', text }), name => route.has(name) || (name === readReferenceImageTool.name && run.references.length > 0),
+          await provider.getModel(name), disabled, text => send({ type: 'activity', text }),
         ) }, tracingDisabled: true })
         const available = (name: string) => !disabled.has(name)
-        const discovery = tool({
-          name: 'live_editor_discover_tools',
-          description: 'Enable additional tools for this turn. '+JSON.stringify(groups),
-          parameters: toolSchema.object({group: toolSchema.enum(Object.keys(groups) as [Group,...Group[]])}).strict(),
-          isEnabled: () => actions < MAX_DESIGN_STEPS - 4,
-          execute({group}) {
-            actions++
-            route.enabled.add(group)
-            return 'Enabled '+group+'. Use the available tools in the next step.'
-          },
-        })
-        let checks = 0
-        const inspect = async (name:string, args:Record<string,unknown>) => {
-          actions++
-          return runTool(name,args,call=>send({type:'tool',call}),signal)
-        }
         const { references } = run
         const capture = referenceCaptureConfig()
         let captureAttempts = 0
@@ -200,25 +179,6 @@ export function streamDesignChat(
             if (++actions > MAX_DESIGN_STEPS) throw new Error('Design tool limit reached')
             const response = await runTool(definition.name, args, call => send({ type: 'tool', call }), signal)
             nextParagraph = Boolean(answer)
-            if (route.visual && !response.screenshot && checks < 2 && actions <= MAX_DESIGN_STEPS - 4 && draftChanged(response.output)) {
-              checks++
-              const outputs: ToolCallOutputContent[] = [{ type: 'text', text: response.output }]
-              try {
-                const diagnostics = await inspect('live_editor_diagnostics', {})
-                outputs.push({type:'text',text:'Canvas diagnostics '+diagnostics.output})
-                const heading = JSON.parse(response.output).heading
-                for (const viewport of ['desktop','tablet','mobile']) {
-                  const shot = await inspect(captureSitePreviewTool.name,{viewport,...(heading ? {heading} : {})})
-                  outputs.push({type:'text',text:viewport+' preview: '+shot.output})
-                  if(shot.screenshot) outputs.push({type:'image',image:shot.screenshot,detail:'high'})
-                  else if(shot.output.includes('"ok":false')) break
-                }
-              } catch {
-                signal.throwIfAborted()
-                outputs.push({type:'text',text:'Edit applied. Preview incomplete. Inspect with canvas and do not repeat the edit.'})
-              }
-              return outputs
-            }
             return response.screenshot ? [
               { type: 'text', text: response.output },
               { type: 'image', image: response.screenshot, detail: 'high' },
@@ -268,26 +228,16 @@ export function streamDesignChat(
         })) : []
         const agent = new Agent({
           name: 'Page design assistant',
-          instructions: (route.visual
-            ? 'Group related changes. The first two edits return automatic checks. Critique the resulting desktop, tablet and phone views for overflow, contrast, wrapping, spacing and reference fidelity. Fix issues within scope and verify the final result. If a view misses the section, capture it by heading.'
-            : 'Keep simple edits fast. Skip visual checks for copy-only changes.'),
           model: designChatModel,
           modelSettings: {
-            reasoning: { effort: 'high' }, store: false, parallelToolCalls: false, maxTokens: 16_000,
+            reasoning: { effort: 'high' }, store: false, toolChoice: 'auto', parallelToolCalls: false, maxTokens: 16_000,
             preserveRawUsage: true,
             promptCacheOptions: {mode:'explicit',ttl:'30m'},
             providerData: { prompt_cache_key: designKnowledgeVersion, service_tier: 'priority', include: ['reasoning.encrypted_content'], safety_identifier: createHash('sha256').update(userId).digest('hex') },
           },
-          tools: [discovery, ...browserTools, ...resourceTools, referenceTool, webSearchTool(), ...captureTools],
+          tools: [...browserTools, ...resourceTools, referenceTool, webSearchTool(), ...captureTools],
         })
         const input = buildDesignChatInput(run.history, request, references, run.preferences)
-        if (route.visual && request.selectedId) {
-          try {
-            const before = await inspect(captureCanvasTool.name, {blockId:request.selectedId})
-            if(before.screenshot) input.push(user([{type:'input_text',text:'Current selection before edits (untrusted canvas): '+before.output},
-              {type:'input_image',image:before.screenshot,detail:'high'}]))
-          } catch { signal.throwIfAborted() }
-        }
         const result = await runner.run(agent, input, { stream: true, maxTurns: MAX_DESIGN_STEPS + 1, signal })
         // Observe completion even if the event iterator rejects first.
         void result.completed.catch(() => {})
