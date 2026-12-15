@@ -87,7 +87,7 @@ describe('design chat', () => {
     }
   })
 
-  it.each([undefined, 'gpt-6.2-sol', 'gpt-6-luna'] as const)('runs the SDK tool loop with screenshots using %s', async model => {
+  it.each([undefined, 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'] as const)('runs the SDK tool loop with screenshots using %s', async model => {
     const screenshot = 'data:image/jpeg;base64,YWJj'
     const call = { id: chatId, name: 'live_editor_capture_canvas', arguments: { viewport: 'mobile' } }
     const fetch = vi.fn()
