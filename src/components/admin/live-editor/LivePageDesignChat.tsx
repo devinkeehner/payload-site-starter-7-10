@@ -2,11 +2,31 @@
 
 import { useEffect, useRef } from 'react'
 import { ArrowUp, Check, Paperclip, Square, X } from 'lucide-react'
-import { designModels, designModelLabels, MAX_CHAT_MESSAGE } from '@/lib/live-editor/designChatProtocol'
+import { type DesignUsage, designModels, designModelLabels, MAX_CHAT_MESSAGE } from '@/lib/live-editor/designChatProtocol'
 import { designChatFileAccept } from './designChatAttachments'
 import type { usePageDesignChat } from './usePageDesignChat'
 import { ChatMessageContent } from '../ChatMessageContent'
 import styles from './live-editor-chat.module.css'
+
+function TurnCost({ usage }: { usage: DesignUsage }) {
+  const rows = [
+    ['Model requests', usage.requests],
+    ['Input tokens', usage.input],
+    ['Cached input', usage.cached],
+    ['30-minute writes', usage.written - usage.longWrites],
+    ['12-hour writes', usage.longWrites],
+    ['Output tokens', usage.output],
+    ['Of which reasoning', usage.reasoning],
+    ['Web searches', usage.searches],
+  ] as const
+  return <details className={styles.cost}>
+    <summary>{usage.partial ? 'Partial estimate' : 'Estimated cost'} · ${usage.estimatedUsd.toFixed(usage.estimatedUsd < 0.1 ? 4 : 2)}</summary>
+    <dl>{rows.map(([label, value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value.toLocaleString('en-US')}</dd></div>
+    )}</dl>
+    <small>USD at list rates for reported tokens and web searches. Excludes image generation and account discounts.</small>
+  </details>
+}
 
 export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDesignChat> }) {
   const picker = useRef<HTMLInputElement>(null)
@@ -54,6 +74,7 @@ export function LivePageDesignChat({ chat }: { chat: ReturnType<typeof usePageDe
       {chat.messages.map(message => <article key={message.id} data-role={message.role}>
         <strong>{message.role === 'user' ? 'You' : message.model ? designModelLabels[message.model] : 'Design assistant'}</strong>
         {message.elapsedMs != null && <small className={styles.elapsed}> · {(message.elapsedMs / 1000).toFixed(1)}s</small>}
+        {message.usage && <TurnCost usage={message.usage} />}
         {message.content && <ChatMessageContent content={message.content} plain={message.role === 'user'} webSources={message.webSources} />}
         {message.attachments?.length ? <small>{[...new Set(message.attachments.map(file => file.name))].join(' · ')}</small> : null}
       </article>)}

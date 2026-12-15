@@ -9,10 +9,10 @@ const body = (value: unknown) => new Request('https://cms.example.test/design-ch
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
 })
 
-function providerStream(output: unknown[], text?: string) {
+function providerStream(output: unknown[], text?: string, usage?: object) {
   const events = [
     ...(text ? [{ type: 'response.output_text.delta', delta: text, item_id: 'msg_2', output_index: 0 }] : []),
-    { type: 'response.completed', response: { id: 'resp_test', status: 'completed', output } },
+    { type: 'response.completed', response: { id: 'resp_test', status: 'completed', output, usage } },
   ]
   return new Response(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), {
     headers: { 'Content-Type': 'text/event-stream' },
@@ -271,7 +271,7 @@ it('validates every serialized design tool before build',async()=>{
   validate(t.parameters,t.strict)
  }
  for(const t of [...designChatToolDefinitions,...designResourceDefinitions,{name:'capture_reference_page'}])expect(names.has(t.name),t.name).toBe(true)
- expect(request.prompt_cache_options).toEqual({mode:'explicit',ttl:'30m'})
+ expect(request.prompt_cache_options).toEqual({mode:'implicit',ttl:'30m'})
  expect(request.prompt_cache_key).toMatch(/^design-assistant-v/)
  expect(request.input[0]).toMatchObject({role:'developer',content:[{type:'input_text',prompt_cache_breakpoint:{mode:'explicit',ttl:'12h'}}]})
  expect(request.input[0].content[0].text).toContain('sectionChoices')
@@ -320,4 +320,23 @@ it('guides a blank page build toward a first visible section without changing to
   expect(output.pageBuildHint).toContain('write the hero now')
   expect(output.secondsRemaining).toBeGreaterThan(0)
   expect(output.data.revision).toBe(0)
+})
+
+it('saves a per-turn estimate for streamed tool and answer requests', async () => {
+  const usage = { input_tokens: 2000, input_tokens_details: { cached_tokens: 1500, cache_write_tokens: 0 },
+    output_tokens: 100, output_tokens_details: { reasoning_tokens: 40 }, total_tokens: 2100 }
+  const provider = vi.fn()
+    .mockResolvedValueOnce(providerStream([{ type: 'function_call', id: 'fc_test', call_id: 'c_test',
+      name: 'live_editor_read_document', arguments: '{}', status: 'completed' }], undefined, usage))
+    .mockResolvedValueOnce(providerStream([{ type: 'message', role: 'assistant', id: 'msg_2', status: 'completed',
+      content: [{ type: 'output_text', text: 'Ready', annotations: [] }] }], 'Ready', usage))
+  vi.stubGlobal('fetch', provider)
+  const finish = vi.fn().mockResolvedValue({ id: chatId, messages: [], busy: false })
+  await new Response(streamDesignChat({ ...base, model: 'gpt-6.1-terra' }, 'fake', 'editor',
+    new AbortController().signal, { history: [], references: [], finish },
+    vi.fn().mockResolvedValue({ id: chatId, output: '{"ok":true}' }))).text()
+  expect(finish).toHaveBeenCalledWith('Ready', expect.objectContaining({ usage: expect.objectContaining({
+    requests: 2, input: 4000, cached: 3000, output: 200, reasoning: 80, estimatedUsd: 0.0043,
+  }) }))
+  expect(JSON.parse(provider.mock.calls[1]![1].body).prompt_cache_options).toEqual({ mode: 'implicit', ttl: '30m' })
 })

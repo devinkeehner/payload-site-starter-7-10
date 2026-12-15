@@ -1,3 +1,4 @@
+import { compactReplay } from './designReplay'
 import type { Model, ModelRequest } from '@openai/agents'
 
 const core = new Set([
@@ -45,6 +46,7 @@ export function resilientModel(
   return {
     getResponse: (r) => base.getResponse(r),
     async *getStreamedResponse(request: ModelRequest) {
+      if (Array.isArray(request.input)) request = { ...request, input: compactReplay(request.input) }
       let emitted = false
       try {
         for await (const event of base.getStreamedResponse(request)) {

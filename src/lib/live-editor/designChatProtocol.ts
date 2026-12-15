@@ -26,7 +26,21 @@ export type DesignReferenceImage = { kind: 'image'; name: string; data: string }
 export type StoredChatAttachment = Exclude<ChatAttachment, { data: string }> |
   Pick<Extract<ChatAttachment, { data: string }>, 'kind' | 'name'>
 
+export type DesignUsage = {
+  requests: number
+  input: number
+  cached: number
+  written: number
+  longWrites: number
+  output: number
+  reasoning: number
+  searches: number
+  estimatedUsd: number
+  partial?: boolean
+}
+
 export type StoredDesignChatMessage = {
+  usage?: DesignUsage
   id: string
   role: 'user' | 'assistant'
   content: string

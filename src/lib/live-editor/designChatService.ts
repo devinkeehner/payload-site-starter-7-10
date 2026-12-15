@@ -1,3 +1,4 @@
+import { designMeter } from './designUsage'
 import { providerFailure, resilientModel } from './designModel'
 import { createHash } from 'node:crypto'
 import { Agent, OpenAIProvider, Runner, assistant, tool, user, webSearchTool, type AgentInputItem, type ToolCallOutputContent } from '@openai/agents'
@@ -133,6 +134,8 @@ export function streamDesignChat(
       const send = (event: DesignChatEvent) => {
         if (!requestSignal.aborted && !abort.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
       }
+      const model = request.model ?? designChatModel
+      const meter = designMeter(model)
       let answer = ''
       let errorMessage = ''
       let nextParagraph = false
@@ -249,11 +252,12 @@ export function streamDesignChat(
         })) : []
         const agent = new Agent({
           name: 'Page design assistant',
-          model: request.model ?? designChatModel,
+          model,
           modelSettings: {
             reasoning: { effort: 'high' }, store: false, toolChoice: 'auto', parallelToolCalls: false, maxTokens: 16_000,
             preserveRawUsage: true,
-            promptCacheOptions: {mode:'explicit',ttl:'30m'},
+            // Advance through tool outputs while retaining the explicit manual and user anchors.
+            promptCacheOptions: { mode: 'implicit', ttl: '30m' },
             providerData: { prompt_cache_key: designKnowledgeVersion, service_tier: 'priority', include: ['reasoning.encrypted_content'], safety_identifier: createHash('sha256').update(userId).digest('hex') },
           },
           tools: [...browserTools, ...resourceTools, referenceTool, webSearchTool(), ...captureTools],
@@ -263,12 +267,14 @@ export function streamDesignChat(
         // Observe completion even if the event iterator rejects first.
         void result.completed.catch(() => {})
         for await (const event of result) {
-          if(event.type==='raw_model_stream_event' && event.data.type==='response_done'){
-            const usage=event.data.response.rawUsage as {input_tokens?:number;input_tokens_details?:{cached_tokens?:number;cache_write_tokens?:number}}|undefined
-            if(usage?.input_tokens)console.info('[design chat] Prompt usage',{
-              model:request.model ?? designChatModel,version:designKnowledgeVersion,input:usage.input_tokens,cached:usage.input_tokens_details?.cached_tokens,
-              written:usage.input_tokens_details?.cache_write_tokens,
-            })
+          if (event.type === 'raw_model_stream_event' && event.data.type === 'response_done') {
+            const response = event.data.response
+            const searches = response.output.flatMap(item =>
+              item.type === 'hosted_tool_call' && item.name === 'web_search_call' && item.id ? [item.id] : [])
+            const usage = meter.record(response.rawUsage, response.providerData?.service_tier, searches)
+            if (usage) console.info('[design chat] Prompt usage', JSON.stringify({
+              model, version: designKnowledgeVersion, ...usage,
+            }))
           }
           if (event.type !== 'raw_model_stream_event' || event.data.type !== 'output_text_delta') continue
           const delta = ((nextParagraph ? '\n\n' : '') + event.data.delta).slice(0, MAX_CHAT_MESSAGE - answer.length)
@@ -295,8 +301,14 @@ export function streamDesignChat(
           : 'The design assistant could not finish. Any applied changes are in the draft. You can send a follow-up.'
       }
       try {
-        const thread = webSources.length || captured.length
-          ? await run.finish(answer.trim(), { webSources, references: captured }) : await run.finish(answer.trim())
+        const usage = meter.total.requests ? meter.total : undefined
+        if (usage) {
+          if (errorMessage || signal.aborted) usage.partial = true
+          console.info('[design chat] Turn usage', JSON.stringify({ model, ...usage }))
+        }
+        const thread = webSources.length || captured.length || usage
+          ? await run.finish(answer.trim(), { webSources, references: captured, ...(usage && { usage }) })
+          : await run.finish(answer.trim())
         send(errorMessage ? { type: 'error', message: errorMessage } : { type: 'done', thread })
       } catch {
         send({ type: 'error', message: 'Unable to save this chat turn. Any applied changes are in the draft.' })

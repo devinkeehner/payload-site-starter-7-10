@@ -4,7 +4,7 @@ import type { PayloadRequest } from 'payload'
 import { NativeDraftError } from './emailDraft'
 import {
   DESIGN_CHAT_RUN_MS, MAX_SAVED_REFERENCE_IMAGES, type DesignReferenceImage, type DesignChatRequest, type DesignChatThread, type DesignToolCall,
-  type DesignToolResult, type StoredDesignChatMessage,
+  type DesignToolResult, type DesignUsage, type StoredDesignChatMessage,
 } from './designChatProtocol'
 import { captureCanvasTool, captureSitePreviewTool } from './designChatTools'
 
@@ -84,16 +84,17 @@ export function designChatStore(req: PayloadRequest, scope: string) {
       if (!before) throw new NativeDraftError('This chat is busy or changed in another tab. Reload the conversation and try again.', 409)
       return {
         ...(before.preferences ? { preferences: before.preferences } : {}), history: before.messages, references: before.references ?? [],
-        finish: async (content: string, extras?: { webSources?: string[]; references?: DesignReferenceImage[] }) => {
+        finish: async (content: string, extras?: { usage?: DesignUsage; webSources?: string[]; references?: DesignReferenceImage[] }) => {
           const references = extras?.references
           const message = { id: randomUUID(), role: 'assistant' as const, content,
             ...(input.model && { model: input.model, elapsedMs: Date.now() - startedAt }),
+            ...(extras?.usage && { usage: extras.usage }),
             ...(extras?.webSources?.length && { webSources: extras.webSources }),
             ...(references?.length && { attachments: references.map(({ kind, name }) => ({ kind, name })) }),
           }
           const current = await threads.findOneAndUpdate({ _id: scope, id: input.chatId, 'active.id': runId }, {
             $unset: { active: '' },
-            ...(content || references?.length ? { $push: {
+            ...(content || references?.length || extras?.usage ? { $push: {
               messages: { $each: [message], $slice: -retainedMessages },
               ...(references?.length && { references: { $each: references, $slice: -MAX_SAVED_REFERENCE_IMAGES } }),
             } } : {}),

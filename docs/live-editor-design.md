@@ -84,3 +84,9 @@ Use sectionPlaylist for YouTube clips, sectionComparison for a chart and table b
 Use live_editor_import_image for approved public HTTPS images. Direct links only. SVGs become PNGs. Use sectionImage fit and focusX/focusY percentages with a ratio or background.
 
 Run live_editor_review_layout on desktop and mobile. It reports field dimensions and overflow. Optional repair with expectedRevision applies up to 24 collapsed-field width fixes as one undo step. Recheck in both views. For a public reference, configure DESIGN_REFERENCE_CAPTURE_URL and DESIGN_REFERENCE_CAPTURE_TOKEN. The remote service receives the reference URL and viewport only. The CMS compares the top screenshots locally. A low color difference does not establish that text, links or interactions match.
+
+### Design chat caching and cost estimates
+
+The shared manual uses a 12-hour explicit breakpoint. The user message keeps its explicit boundary, and implicit 30-minute caching advances through subsequent tool outputs. A cache hit requires an identical prefix. Replacing a stale result can cause a one-time rewrite of the following context. The replay filter only changes the next model request. It retains the original draft, undo records, user references, distinct viewports, latest successful reads and failed actions.
+
+Each new response stores a USD estimate using reported Fast or Standard usage, including both cache write lifetimes, output (including reasoning) and web searches. The expandable estimate excludes separately generated images, discounts, and unreported provider charges. Interrupted runs may have partial usage. Older messages have no inferred cost. Maintain rates in designUsage.ts against https://developers.openai.com/api/docs/pricing. Render logs emit aggregate numeric usage per turn without prompts or images.

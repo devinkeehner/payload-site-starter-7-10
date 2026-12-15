@@ -42,3 +42,10 @@
 .playback input { margin:0; accent-color:#2563eb; }
 .playback span { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ue-muted); }
 .playback button { color:var(--ue-text); font:inherit; background:var(--ue-bg); padding:3px 8px; border:1px solid var(--ue-line); border-radius:6px; }
+
+.cost { font-size: .74rem; line-height: 1.5; margin-top: .2rem; color: var(--ue-muted); font-variant-numeric: tabular-nums; }
+.cost summary { width: fit-content; cursor: pointer; }
+.cost summary:hover, .cost[open] summary { color: var(--ue-text); }
+.cost dl { margin: .4rem 0; }
+.cost dl div { display: flex; justify-content: space-between; gap: .5rem; }
+.cost dd { margin: 0; color: var(--ue-text); }
