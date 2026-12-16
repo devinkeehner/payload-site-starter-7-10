@@ -10,6 +10,30 @@ import { getFormRowWidths } from './formRowWidths'
 import { reconcileSavedFormNames } from './formFieldNames'
 
 describe('shared editor form rows', () => {
+  it('exposes checkbox rules and preserves them through editor save conversion', () => {
+    const schemas = getFormEditorSchema()
+    const choices = schemas.find((schema) => schema.slug === 'checkbox-group')
+    expect(choices?.fields.find((field) => field.name === 'maxSelections')?.min).toBe(1)
+    expect(choices?.fields.find((field) => field.name === 'options')?.fields?.map((field) => field.name))
+      .toEqual(['label', 'value', 'exclusive', 'writeIn'])
+
+    const fields = [{
+      id: 'group',
+      blockType: 'checkbox-group',
+      name: 'policies',
+      maxSelections: 2,
+      options: [
+        { id: 'unsure', label: 'Not sure', value: 'unsure', exclusive: true },
+        { id: 'other', label: 'Other', value: 'other', writeIn: true },
+      ],
+    }]
+    const document = ensureDocumentIds(
+      { collection: 'forms', layout: formFieldsToEditorLayout(fields) },
+      { schemas },
+    )
+    expect(editorLayoutToFormFields(document.layout, fields)).toEqual(fields)
+  })
+
   it('round-trips native field ordering, identifiers, fractional widths, and media', () => {
     const fields = [
       { blockType: 'message', id: 'intro', message: { root: { children: [] } } },

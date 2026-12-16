@@ -1714,10 +1714,13 @@ export interface Form {
             name: string;
             label?: string | null;
             width?: number | null;
+            maxSelections?: number | null;
             options?:
               | {
                   label: string;
                   value: string;
+                  exclusive?: boolean | null;
+                  writeIn?: boolean | null;
                   id?: string | null;
                 }[]
               | null;
@@ -7936,11 +7939,14 @@ export interface FormsSelect<T extends boolean = true> {
               name?: T;
               label?: T;
               width?: T;
+              maxSelections?: T;
               options?:
                 | T
                 | {
                     label?: T;
                     value?: T;
+                    exclusive?: T;
+                    writeIn?: T;
                     id?: T;
                   };
               required?: T;

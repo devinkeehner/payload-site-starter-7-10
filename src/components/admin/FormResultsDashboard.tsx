@@ -8,11 +8,13 @@ import { useTenantSelection } from '@payloadcms/plugin-multi-tenant/client'
 
 import { useActiveTenant } from './hooks/useActiveTenant'
 import { formatDateTime } from '../../lib/utilities/formatDateTime'
+import { writeInFieldName } from '@/lib/forms/checkboxGroup'
 
 type FormFieldOption = {
   label?: unknown
   value?: unknown
   id?: string
+  writeIn?: boolean
 }
 
 const resolveTenantID = (tenant?: unknown) => {
@@ -129,7 +131,11 @@ const formatCsvValue = (value: unknown) => {
 const collectFieldNames = (form: Form | null, formSubmissions: FormSubmission[]) => {
   const names = new Set<string>()
   form?.fields?.forEach((field) => {
-    if (field.name) names.add(field.name)
+    if (!field.name) return
+    names.add(field.name)
+    if (field.blockType === 'checkbox-group' && field.options?.some((option) => option.writeIn)) {
+      names.add(writeInFieldName(field.name))
+    }
   })
   formSubmissions.forEach((submission) => {
     submission.submissionData?.forEach((entry) => names.add(entry.field))
@@ -499,6 +505,16 @@ export default function FormResultsDashboard() {
   }, [formRows, handleEditForm, handleExportCsvForForm, handleSelectForm, loadingCounts])
 
   const submissionColumns = useMemo(() => {
+    const writeInLabels = new Map<string, string>()
+    selectedForm?.fields?.forEach((field) => {
+      const writeIn = field.options?.find((option) => option.writeIn)
+      if (field.blockType === 'checkbox-group' && field.name && writeIn) {
+        writeInLabels.set(
+          writeInFieldName(field.name),
+          `${getFieldDisplayName(field)} (${toLabel(writeIn.label, 'Other')} write-in)`,
+        )
+      }
+    })
     const submittedAtField = buildTextField('submittedAt', 'Submitted At')
     const columns = [
       {
@@ -511,10 +527,11 @@ export default function FormResultsDashboard() {
     ]
 
     fieldNames.forEach((fieldName) => {
+      const heading = writeInLabels.get(fieldName) || fieldName
       columns.push({
         accessor: fieldName,
-        field: buildTextField(fieldName, fieldName),
-        Heading: fieldName,
+        field: buildTextField(fieldName, heading),
+        Heading: heading,
         active: true,
         renderedCells: submissions.map((submission) =>
           formatCsvValue(getSubmissionValue(submission, fieldName)),
@@ -523,7 +540,7 @@ export default function FormResultsDashboard() {
     })
 
     return columns
-  }, [fieldNames, submissions])
+  }, [fieldNames, selectedForm?.fields, submissions])
 
   return (
     <Gutter>

@@ -5,7 +5,9 @@ import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
 import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
 import { searchPlugin } from '@payloadcms/plugin-search'
-import { Plugin, type Field } from 'payload'
+import { APIError, Plugin, type Field } from 'payload'
+import { checkboxOptionRuleFields, checkboxSelectionLimitField } from '@/lib/forms/puckFormBlocks'
+import { validateCheckboxGroupSettings, validateCheckboxGroupSubmission } from '@/lib/forms/validateCheckboxGroups'
 import { enforceSubmissionCooldown } from '@/lib/forms/submissionCooldown'
 import { revalidateRedirects } from '@/lib/hooks/revalidateRedirects'
 import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
@@ -570,6 +572,7 @@ export const plugins: Plugin[] = [
               { name: 'width', type: 'number', label: 'Field Width (percentage)', admin: { width: '50%' } },
             ],
           },
+          checkboxSelectionLimitField,
           {
             name: 'options',
             type: 'array',
@@ -583,6 +586,7 @@ export const plugins: Plugin[] = [
                   { name: 'value', type: 'text', label: 'Value', required: true, admin: { width: '50%' } },
                 ],
               },
+              ...checkboxOptionRuleFields,
             ],
           },
           { name: 'required', type: 'checkbox', label: 'Required' },
@@ -742,6 +746,17 @@ export const plugins: Plugin[] = [
       } as any,
     },
     formOverrides: {
+      hooks: {
+        beforeChange: [
+          ({ data }) => {
+            if (Array.isArray(data.fields)) {
+              const error = validateCheckboxGroupSettings(data.fields)
+              if (error) throw new APIError(error, 400, undefined, true)
+            }
+            return data
+          },
+        ],
+      },
       admin: {
         group: 'Forms & Submissions',
       },
@@ -1604,7 +1619,15 @@ export const plugins: Plugin[] = [
             const form = await req.payload.findByID({ collection: 'forms', id: formId })
             const turnstileEnabled = (form as { enableTurnstile?: boolean })?.enableTurnstile === true
             const iContactEnabled = (form as { enableIContactSync?: boolean })?.enableIContactSync === true
-            const submissionData = Array.isArray(data?.submissionData) ? [...data.submissionData] : []
+            let submissionData = Array.isArray(data?.submissionData) ? [...data.submissionData] : []
+            if (operation === 'create' && Array.isArray(form?.fields)) {
+              const error = validateCheckboxGroupSubmission(form.fields, submissionData)
+              if (error) throw new APIError(error, 400, undefined, true)
+              // The native form can send arrays, while Payload stores submission values as text.
+              submissionData = submissionData.map((entry) =>
+                Array.isArray(entry?.value) ? { ...entry, value: JSON.stringify(entry.value) } : entry,
+              )
+            }
 
             const getHeader = (name: string) => {
               const headers = req?.headers as unknown

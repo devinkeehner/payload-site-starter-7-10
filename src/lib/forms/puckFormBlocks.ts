@@ -65,6 +65,19 @@ const optionFields = [
   },
 ]
 
+export const checkboxSelectionLimitField = {
+  name: 'maxSelections',
+  type: 'number' as const,
+  label: 'Maximum selections',
+  min: 1,
+  admin: { description: 'Leave blank to allow any number of selections.' },
+}
+
+export const checkboxOptionRuleFields = [
+  { name: 'exclusive', type: 'checkbox' as const, label: 'Select by itself' },
+  { name: 'writeIn', type: 'checkbox' as const, label: 'Ask for a write-in when selected' },
+]
+
 const choiceOptionsField = (label: string) => ({
   name: 'options',
   type: 'array' as const,
@@ -136,7 +149,11 @@ export const FORM_FIELD_BLOCKS: Block[] = [
     },
   ]),
   baseFieldBlock('checkbox-group', 'Checkbox Group', { label: 'Select all that apply', name: 'checkboxGroup' }, [
-    choiceOptionsField('Checkbox Options'),
+    checkboxSelectionLimitField,
+    {
+      ...choiceOptionsField('Checkbox Options'),
+      fields: [...optionFields, ...checkboxOptionRuleFields],
+    },
   ]),
   baseFieldBlock('state', 'State', { label: 'State', name: 'state' }),
   baseFieldBlock('country', 'Country', { label: 'Country', name: 'country' }),

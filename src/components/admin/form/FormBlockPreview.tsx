@@ -195,11 +195,17 @@ function ChoicePreview({ props, type }: { props: Record<string, unknown>; type: 
                 />
               ) : null}
               <i aria-hidden="true" />
-              <b>{optionLabel}</b>
+              <b>{optionLabel}{type === 'checkbox-group' && option.exclusive === true ? ' (select by itself)' : null}</b>
             </span>
           )
         })}
       </div>
+      {type === 'checkbox-group' && typeof props.maxSelections === 'number' && (
+        <PreviewNote>Select up to {props.maxSelections}.</PreviewNote>
+      )}
+      {type === 'checkbox-group' && options.some((option) => option.writeIn === true) && (
+        <PreviewNote>A text box appears when the write-in option is selected.</PreviewNote>
+      )}
       <PreviewNote>
         {defaultValue ? `Default: ${getOptionLabelForValue(options, defaultValue) || defaultValue}` : ''}
         {type === 'image-select' && props.allowMultiple ? `${defaultValue ? ' · ' : ''}Multiple selections allowed` : ''}
